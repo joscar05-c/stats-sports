@@ -52,6 +52,8 @@ const DEFAULT_QUICK_LEAGUE_SLUGS = [
   'premier-league',
   'laliga',
   'libertadores',
+  'mls',
+  'liga-mx',
   'argentina',
   'peru',
 ];
@@ -270,6 +272,8 @@ export function App() {
       ecuador: 'ecu.1',
       bolivia: 'bol.1',
       venezuela: 'ven.1',
+      mls: 'usa.1',
+      'liga-mx': 'mex.1',
     };
     return map[lg.slug] ?? 'eng.1';
   };
@@ -770,7 +774,7 @@ export function App() {
                   : DEFAULT_QUICK_LEAGUE_SLUGS
                       .map((slug) => sportLeagues.find((lg) => lg.slug === slug))
                       .filter((lg): lg is League => Boolean(lg));
-                const quickLeagues = quickBase.slice(0, 5);
+                const quickLeagues = quickBase.slice(0, 7);
                 const activeSubtitle =
                   activeLeague.country && activeLeague.country !== activeLeague.short_name
                     ? `${activeLeague.country} · ${activeLeague.name}`

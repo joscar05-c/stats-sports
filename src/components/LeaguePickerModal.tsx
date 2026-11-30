@@ -3,7 +3,7 @@ import { Check, ChevronRight, Globe2, Search, Star, Trophy, X } from 'lucide-rea
 import type { League } from '../types/database';
 import { ModalDialog } from './ModalDialog';
 
-export type LeagueCategoryKey = 'cups' | 'southamerica' | 'europe' | 'other';
+export type LeagueCategoryKey = 'cups' | 'southamerica' | 'northamerica' | 'europe' | 'other';
 
 const CUP_LEAGUE_SLUGS = new Set([
   'champions-league',
@@ -17,6 +17,11 @@ const EURO_LEAGUE_SLUGS = new Set([
   'serie-a',
   'bundesliga',
   'ligue-1',
+]);
+
+const NORTH_AMERICA_SLUGS = new Set([
+  'mls',
+  'liga-mx',
 ]);
 
 const SOUTH_AMERICA_SLUGS = new Set([
@@ -37,6 +42,7 @@ export function classifyLeagueCategory(league: League): LeagueCategoryKey {
     return 'cups';
   }
   if (EURO_LEAGUE_SLUGS.has(league.slug)) return 'europe';
+  if (NORTH_AMERICA_SLUGS.has(league.slug)) return 'northamerica';
   if (SOUTH_AMERICA_SLUGS.has(league.slug)) return 'southamerica';
   return 'other';
 }
@@ -97,6 +103,7 @@ export function LeaguePickerModal({
     let fav = 0;
     let cups = 0;
     let sa = 0;
+    let na = 0;
     let eu = 0;
     let other = 0;
     for (const lg of leagues) {
@@ -104,10 +111,11 @@ export function LeaguePickerModal({
       const cat = classifyLeagueCategory(lg);
       if (cat === 'cups') cups++;
       else if (cat === 'southamerica') sa++;
+      else if (cat === 'northamerica') na++;
       else if (cat === 'europe') eu++;
       else other++;
     }
-    return { all: leagues.length, fav, cups, sa, eu, other };
+    return { all: leagues.length, fav, cups, sa, na, eu, other };
   }, [leagues, favoriteSet]);
 
   const normalizedQuery = useMemo(() => normalizeSearchText(query), [query]);
@@ -120,7 +128,7 @@ export function LeaguePickerModal({
       }
       if (!normalizedQuery) return true;
       const hay = normalizeSearchText(
-        `${lg.short_name} ${lg.name} ${lg.country ?? ''} ${lg.slug}`,
+        `${lg.short_name} ${lg.name} ${lg.country ?? ''} ${lg.slug} ${lg.external_id ?? ''} ${lg.slug === 'mls' ? 'usa eeuu' : ''}`,
       );
       return hay.includes(normalizedQuery);
     });
@@ -144,6 +152,7 @@ export function LeaguePickerModal({
     const buckets: Record<LeagueCategoryKey, League[]> = {
       cups: [],
       southamerica: [],
+      northamerica: [],
       europe: [],
       other: [],
     };
@@ -156,6 +165,9 @@ export function LeaguePickerModal({
     }
     if (buckets.southamerica.length > 0) {
       out.push({ key: 'southamerica', label: 'América del Sur — Ligas por País', items: buckets.southamerica });
+    }
+    if (buckets.northamerica.length > 0) {
+      out.push({ key: 'northamerica', label: 'Norteamérica — Ligas por País', items: buckets.northamerica });
     }
     if (buckets.europe.length > 0) {
       out.push({ key: 'europe', label: 'Europa — Ligas por País', items: buckets.europe });
@@ -173,6 +185,7 @@ export function LeaguePickerModal({
     if (counts.fav > 0) list.push({ key: 'favorites', label: `Favoritas (${counts.fav})` });
     if (counts.cups > 0) list.push({ key: 'cups', label: `Copas (${counts.cups})` });
     if (counts.sa > 0) list.push({ key: 'southamerica', label: `Sudamérica (${counts.sa})` });
+    if (counts.na > 0) list.push({ key: 'northamerica', label: `Norteamérica (${counts.na})` });
     if (counts.eu > 0) list.push({ key: 'europe', label: `Europa (${counts.eu})` });
     if (counts.other > 0) list.push({ key: 'other', label: `Otras (${counts.other})` });
     return list;
@@ -227,7 +240,7 @@ export function LeaguePickerModal({
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Buscar por país, liga o copa (ej. Perú, Libertadores, Brasil)..."
+                placeholder="Buscar por país, liga o copa (ej. México, MLS, Perú, Libertadores)..."
                 aria-label="Buscar liga o país"
                 className="w-full pl-9 pr-9 py-2 rounded-lg bg-[#12151c] border border-white/[0.12] text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-white/[0.28]"
               />

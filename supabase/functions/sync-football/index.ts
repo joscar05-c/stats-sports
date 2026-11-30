@@ -139,6 +139,20 @@ const LEAGUE_CATALOG: Record<
     country: "Venezuela",
     logo_url: "https://a.espncdn.com/i/leaguelogos/soccer/500/1947.png",
   },
+  "usa.1": {
+    slug: "mls",
+    name: "Major League Soccer",
+    short_name: "MLS",
+    country: "Estados Unidos",
+    logo_url: "https://a.espncdn.com/i/leaguelogos/soccer/500/19.png",
+  },
+  "mex.1": {
+    slug: "liga-mx",
+    name: "Liga BBVA MX",
+    short_name: "Liga MX",
+    country: "México",
+    logo_url: "https://a.espncdn.com/i/leaguelogos/soccer/500/22.png",
+  },
 };
 
 function safeInt(val: unknown, def = 0): number {
@@ -400,6 +414,8 @@ const LEAGUE_SECONDARY_WIKIS: Record<string, string[]> = {
   "ecu.1": ["es"],
   "bol.1": ["es"],
   "ven.1": ["es"],
+  "usa.1": ["es"],
+  "mex.1": ["es"],
 };
 
 async function fetchWikiJson(url: string): Promise<any> {
@@ -670,9 +686,26 @@ Deno.serve(async (req: Request) => {
     }
 
     const syncHeadshotsOnly = Boolean(bodyParams.sync_headshots_only ?? false);
+    const skipWiki = Boolean(bodyParams.skip_wiki ?? false);
     const backfillSeason = Boolean(bodyParams.backfill_season ?? false);
     const daysBack = Math.min(120, Math.max(0, safeInt(bodyParams.days_back ?? reqUrl.searchParams.get("days_back"), 5)));
     const daysAhead = Math.min(21, Math.max(0, safeInt(bodyParams.days_ahead ?? reqUrl.searchParams.get("days_ahead"), 14)));
+    const customMinDate =
+      typeof bodyParams.min_date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(bodyParams.min_date)
+        ? bodyParams.min_date
+        : null;
+    const customMaxDate =
+      typeof bodyParams.max_date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(bodyParams.max_date)
+        ? bodyParams.max_date
+        : null;
+    const wikiOffset = Math.max(
+      0,
+      safeInt(bodyParams.wiki_offset ?? reqUrl.searchParams.get("wiki_offset"), 0),
+    );
+    const wikiLimit = Math.max(
+      0,
+      safeInt(bodyParams.wiki_limit ?? reqUrl.searchParams.get("wiki_limit"), syncHeadshotsOnly ? 160 : 80),
+    );
 
     const sb = new SupabaseRest(sbUrl, sbKey);
     const nowIso = new Date().toISOString();
@@ -715,8 +748,10 @@ Deno.serve(async (req: Request) => {
         }
       }
 
-      const wikiMap = await resolveFootballHeadshotsFromWiki(leagueCode, wikiTargets);
-      for (const t of wikiTargets) {
+      const wikiTargetsBatch =
+        wikiLimit > 0 ? wikiTargets.slice(wikiOffset, wikiOffset + wikiLimit) : wikiTargets.slice(wikiOffset);
+      const wikiMap = await resolveFootballHeadshotsFromWiki(leagueCode, wikiTargetsBatch);
+      for (const t of wikiTargetsBatch) {
         const url = wikiMap[t.key];
         if (url) patches.push({ id: Number(t.key), headshot_url: url });
       }
@@ -755,8 +790,14 @@ Deno.serve(async (req: Request) => {
 
     let seasonYear = 2026;
     let seasonName = "2026-27";
-    const s0 = standingsJson?.seasons?.[0];
-    if (s0) {
+    const sbSeason = defaultSb?.leagues?.[0]?.season;
+    const seasonsList: any[] = standingsJson?.seasons ?? [];
+    if (sbSeason?.year !== undefined && sbSeason?.year !== null) {
+      seasonYear = safeInt(sbSeason.year, seasonYear);
+      const matched = seasonsList.find((s) => safeInt(s?.year, -1) === seasonYear);
+      seasonName = matched?.seasonYears || sbSeason.displayName || seasonName;
+    } else if (seasonsList[0]) {
+      const s0 = seasonsList[0];
       seasonYear = safeInt(s0.year, seasonYear);
       seasonName = s0.seasonYears || s0.displayName || seasonName;
     }
@@ -947,15 +988,17 @@ Deno.serve(async (req: Request) => {
     // Calendar matchdays within range
     const nowPetMs = Date.now() - 5 * 3600 * 1000;
     const todayStr = new Date(nowPetMs).toISOString().slice(0, 10);
-    const isSouthAmerica =
+    const isCalendarYear =
       leagueCode.startsWith("conmebol.") ||
-      ["arg.1", "bra.1", "col.1", "chi.1", "uru.1", "par.1", "per.1", "ecu.1", "bol.1", "ven.1"].includes(
+      ["arg.1", "bra.1", "col.1", "chi.1", "uru.1", "par.1", "per.1", "ecu.1", "bol.1", "ven.1", "usa.1"].includes(
         leagueCode,
       );
-    const minStr = backfillSeason
-      ? `${seasonYear}-${isSouthAmerica ? "01" : "07"}-01`
-      : new Date(nowPetMs - daysBack * 86400000).toISOString().slice(0, 10);
-    const maxStr = new Date(nowPetMs + daysAhead * 86400000).toISOString().slice(0, 10);
+    const minStr =
+      customMinDate ??
+      (backfillSeason
+        ? `${seasonYear}-${isCalendarYear ? "01" : "07"}-01`
+        : new Date(nowPetMs - daysBack * 86400000).toISOString().slice(0, 10));
+    const maxStr = customMaxDate ?? new Date(nowPetMs + daysAhead * 86400000).toISOString().slice(0, 10);
 
     const calRaw: any[] = defaultSb?.leagues?.[0]?.calendar ?? [];
     const targetDates: string[] = [];
@@ -1194,7 +1237,12 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    const wikiPhotoMap = await resolveFootballHeadshotsFromWiki(leagueCode, wikiLookupQueue);
+    const wikiTargetsBounded = skipWiki
+      ? []
+      : wikiLimit > 0
+        ? wikiLookupQueue.slice(0, wikiLimit)
+        : wikiLookupQueue;
+    const wikiPhotoMap = await resolveFootballHeadshotsFromWiki(leagueCode, wikiTargetsBounded);
 
     const newPlayers: any[] = [];
     for (const p of Object.values(discoveredPlayers)) {
@@ -1308,13 +1356,17 @@ Deno.serve(async (req: Request) => {
       for (const r of inserted ?? []) gameIdMap[String(r.external_id)] = r.id;
     }
 
-    // Player stats bulk upsert
+    // Player stats bulk upsert (deduplicated by game_id,player_id)
     const statPayloads: any[] = [];
+    const seenStatKeys = new Set<string>();
     for (const r of statsRows) {
       const gid = gameIdMap[r.game_external_id];
       const tid = teamIdMap[r.team_external_id];
       const pid = playerIdMap[r.player_external_id];
       if (!gid || !tid || !pid) continue;
+      const skey = `${gid}_${pid}`;
+      if (seenStatKeys.has(skey)) continue;
+      seenStatKeys.add(skey);
       statPayloads.push({
         league_id: leagueId,
         game_id: gid,

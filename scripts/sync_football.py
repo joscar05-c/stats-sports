@@ -165,6 +165,20 @@ LEAGUE_CATALOG: dict[str, dict[str, str]] = {
         "country": "Venezuela",
         "logo_url": "https://a.espncdn.com/i/leaguelogos/soccer/500/1947.png",
     },
+    "usa.1": {
+        "slug": "mls",
+        "name": "Major League Soccer",
+        "short_name": "MLS",
+        "country": "Estados Unidos",
+        "logo_url": "https://a.espncdn.com/i/leaguelogos/soccer/500/19.png",
+    },
+    "mex.1": {
+        "slug": "liga-mx",
+        "name": "Liga BBVA MX",
+        "short_name": "Liga MX",
+        "country": "México",
+        "logo_url": "https://a.espncdn.com/i/leaguelogos/soccer/500/22.png",
+    },
 }
 
 
@@ -487,6 +501,8 @@ LEAGUE_SECONDARY_WIKIS: dict[str, list[str]] = {
     "ecu.1": ["es"],
     "bol.1": ["es"],
     "ven.1": ["es"],
+    "usa.1": ["es"],
+    "mex.1": ["es"],
 }
 
 
@@ -717,8 +733,20 @@ def sync_league(
 
     season_year = 2026
     season_name = "2026-27"
+    sb_season = ((default_sb.get("leagues") or [{}])[0].get("season") or {})
     seasons_list = standings_json.get("seasons") or []
-    if seasons_list:
+    if sb_season.get("year") is not None:
+        season_year = safe_int(sb_season.get("year"), season_year)
+        matched = next(
+            (s for s in seasons_list if safe_int(s.get("year"), -1) == season_year),
+            None,
+        )
+        season_name = (
+            (matched.get("seasonYears") if matched else None)
+            or sb_season.get("displayName")
+            or season_name
+        )
+    elif seasons_list:
         s0 = seasons_list[0]
         season_year = safe_int(s0.get("year"), season_year)
         season_name = s0.get("seasonYears") or s0.get("displayName") or season_name
@@ -908,10 +936,22 @@ def sync_league(
                     "is_active": True,
                 }
 
-    # 5. Determine calendar matchdays to fetch
+    # 5. Determine calendar matchdays to fetch (auto-backfill first time a league/season has 0 final matches)
     now_pet = dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=5)
     today_date = now_pet.date()
-    is_south_america = league_code.startswith("conmebol.") or league_code in (
+    effective_backfill = backfill_season
+    if not effective_backfill:
+        has_final = sb._request(
+            "GET",
+            f"games?league_id=eq.{league_id}&season_id=eq.{season_id}&status=eq.final&select=id&limit=1",
+            None,
+            {"Prefer": "count=none"},
+        )
+        if not has_final:
+            effective_backfill = True
+            print(f"[INFO] {meta['short_name']}: no final matches yet in DB; running full-season auto-backfill.")
+
+    is_calendar_year = league_code.startswith("conmebol.") or league_code in (
         "arg.1",
         "bra.1",
         "col.1",
@@ -922,10 +962,11 @@ def sync_league(
         "ecu.1",
         "bol.1",
         "ven.1",
+        "usa.1",
     )
     min_date = (
-        dt.date(season_year, 1 if is_south_america else 7, 1)
-        if backfill_season
+        dt.date(season_year, 1 if is_calendar_year else 7, 1)
+        if effective_backfill
         else (today_date - dt.timedelta(days=days_back))
     )
     max_date = today_date + dt.timedelta(days=days_ahead)
@@ -955,12 +996,12 @@ def sync_league(
         )
         start_d = (
             dt.date(season_year, 2 if league_code.startswith("conmebol.") else 9, 1)
-            if backfill_season
+            if effective_backfill
             else min_date
         )
         cur = start_d
         while cur <= max_date:
-            if not backfill_season or not is_cup_midweek or cur.weekday() in (1, 2, 3):
+            if not effective_backfill or not is_cup_midweek or cur.weekday() in (1, 2, 3):
                 target_dates.append(cur.isoformat())
             cur += dt.timedelta(days=1)
         if not target_dates:
@@ -1025,7 +1066,10 @@ def sync_league(
 
     def fetch_summary(g: dict[str, Any]) -> list[dict[str, Any]]:
         eid = g["external_id"]
-        summ = fetch_json(f"{ESPN_BASE}/site/v2/sports/soccer/{league_code}/summary?event={eid}")
+        try:
+            summ = fetch_json(f"{ESPN_BASE}/site/v2/sports/soccer/{league_code}/summary?event={eid}")
+        except Exception:
+            return []
         pick_odds = extract_soccer_odds(summ.get("odds") or summ.get("pickcenter"))
         if pick_odds:
             g["odds"] = {**(g["odds"] or {}), **pick_odds}
@@ -1272,14 +1316,19 @@ def sync_league(
             for r in inserted:
                 game_id_map[str(r["external_id"])] = r["id"]
 
-    # 9. Upsert player match stats
+    # 9. Upsert player match stats (deduplicated by game_id, player_id)
     stat_payloads: list[dict[str, Any]] = []
+    seen_stat_keys: set[tuple[int, int]] = set()
     for r in stats_rows:
         gid = game_id_map.get(r["game_external_id"])
         tid = team_id_map.get(r["team_external_id"])
         pid = player_id_map.get(r["player_external_id"])
         if not gid or not tid or not pid:
             continue
+        skey = (gid, pid)
+        if skey in seen_stat_keys:
+            continue
+        seen_stat_keys.add(skey)
         stat_payloads.append(
             {
                 "league_id": league_id,

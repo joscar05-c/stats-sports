@@ -20,6 +20,8 @@ const EURO_LEAGUE_SLUGS = new Set([
 
 function formatGroupLabel(raw: string): string {
   return raw
+    .replace(/^Eastern Conference$/i, 'Conferencia Este')
+    .replace(/^Western Conference$/i, 'Conferencia Oeste')
     .replace(/^Semifinals\s*-\s*Group\s+/i, 'Cuadrangular ')
     .replace(/^Group\s+/i, 'Grupo ');
 }
@@ -59,7 +61,7 @@ export function StandingsView({
               .map((s) => s.conference)
               .filter((g): g is string => Boolean(g)),
           ),
-        )
+        ).sort((a, b) => a.localeCompare(b))
       : [];
   const hasMultiGroups = sport === 'football' && footballGroups.length > 1;
   const activeGroup = hasMultiGroups
@@ -83,6 +85,8 @@ export function StandingsView({
   const isUcl = leagueSlug === 'champions-league';
   const isLibertadores = leagueSlug === 'libertadores';
   const isSudamericana = leagueSlug === 'sudamericana';
+  const isMls = leagueSlug === 'mls';
+  const isLigaMx = leagueSlug === 'liga-mx';
   const isEuroLeague = Boolean(leagueSlug && EURO_LEAGUE_SLUGS.has(leagueSlug));
   const totalRows = rows.length;
   const relegationStart = Math.max(2, totalRows - (totalRows >= 18 ? 2 : 1));
@@ -240,6 +244,20 @@ export function StandingsView({
                         : seed === 2
                           ? 'bg-blue-400/75'
                           : 'bg-rose-400/75';
+                    }
+                    if (isMls) {
+                      return seed <= 7
+                        ? 'bg-emerald-400/75'
+                        : seed <= 9
+                          ? 'bg-blue-400/75'
+                          : 'bg-slate-700';
+                    }
+                    if (isLigaMx) {
+                      return seed <= 6
+                        ? 'bg-emerald-400/75'
+                        : seed <= 10
+                          ? 'bg-blue-400/75'
+                          : 'bg-slate-700';
                     }
                     if (hasMultiGroups) {
                       const advanceCut = totalRows >= 12 ? 4 : 2;
@@ -416,6 +434,28 @@ export function StandingsView({
                   <span className="inline-flex items-center gap-1.5">
                     <span className="w-2 h-2 rounded-full bg-rose-400/75" />
                     3-4 Eliminados
+                  </span>
+                </>
+              ) : isMls ? (
+                <>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-emerald-400/75" />
+                    1-7 Playoffs MLS Cup directos
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-blue-400/75" />
+                    8-9 Wild Card (Play-In)
+                  </span>
+                </>
+              ) : isLigaMx ? (
+                <>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-emerald-400/75" />
+                    1-6 Liguilla directa (Cuartos)
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-blue-400/75" />
+                    7-10 Play-In
                   </span>
                 </>
               ) : hasMultiGroups ? (
