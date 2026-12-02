@@ -1430,6 +1430,10 @@ export function App() {
                   onSelectTeam={(team, standing) =>
                     setSelectedTeam({ team, standing, sport: activeSport })
                   }
+                  onSelectGame={(game) => {
+                    setSelectedGameSport(activeSport);
+                    setSelectedGame(game);
+                  }}
                 />
               )}
               {tab === 'explore' && (
