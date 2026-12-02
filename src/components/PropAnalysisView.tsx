@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   Calculator,
+  Check,
   CheckCircle2,
   Clock,
   ExternalLink,
@@ -71,6 +72,8 @@ interface PropAnalysisViewProps {
   context: AnyBettingContext;
   sport?: 'basketball' | 'football';
   isPro: boolean;
+  isInSlip?: boolean;
+  onToggleSlipLeg?: (game: Game, prop: PropRecommendation) => void;
   onBack: () => void;
   onSelectProp: (prop: PropRecommendation) => void;
   onOpenGameModal: (game: Game) => void;
@@ -94,6 +97,8 @@ export function PropAnalysisView({
   context,
   sport = 'basketball',
   isPro,
+  isInSlip = false,
+  onToggleSlipLeg,
   onBack,
   onSelectProp,
   onOpenGameModal,
@@ -1327,7 +1332,50 @@ export function PropAnalysisView({
           Volver a Partidos
         </button>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {!isLocked && onToggleSlipLeg && (
+            <button
+              type="button"
+              aria-pressed={isInSlip}
+              onClick={() => {
+                const effectiveProp: PropRecommendation = analysis.isCustomSimulation
+                  ? {
+                      ...prop,
+                      lineValue: customLine,
+                      pick: analysis.effectivePick,
+                      pickLabel:
+                        prop.pick === 'SPREAD'
+                          ? `${prop.teamAbbr} ${customLine > 0 ? `+${customLine.toFixed(1)}` : customLine.toFixed(1)}`
+                          : prop.pick === 'ML' || prop.pick === 'DC'
+                            ? prop.pickLabel
+                            : `${analysis.effectivePick} ${customLine.toFixed(1)}`,
+                      confidence: analysis.dynamicConf,
+                      confidenceTier: getConfidenceTier(analysis.dynamicConf),
+                      estimatedOddsAmerican: analysis.dynamicOdds.american,
+                      estimatedMultiplier: analysis.dynamicOdds.decimal,
+                    }
+                  : prop;
+                onToggleSlipLeg(liveGame, effectiveProp);
+              }}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold transition-colors ${
+                isInSlip
+                  ? 'bg-blue-500/20 border-blue-400/50 text-blue-200 hover:bg-blue-500/30'
+                  : 'cv-btn-primary border-transparent'
+              }`}
+            >
+              {isInSlip ? (
+                <>
+                  <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>En tu boleto</span>
+                </>
+              ) : (
+                <>
+                  <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Agregar al boleto</span>
+                </>
+              )}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => onOpenGameModal(liveGame)}

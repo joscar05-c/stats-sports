@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { flushSync } from 'react-dom';
 import {
   ArrowLeftRight,
@@ -6,6 +6,7 @@ import {
   ChevronDown,
   Download,
   Flame,
+  Layers,
   LogIn,
   PanelLeft,
   RefreshCw,
@@ -45,6 +46,28 @@ import { AccountModal } from './components/AccountModal';
 import { GameDetailModal } from './components/GameDetailModal';
 import { PlayerDetailModal } from './components/PlayerDetailModal';
 import { TeamDetailModal } from './components/TeamDetailModal';
+import { ParlayBuilderModal } from './components/ParlayBuilderModal';
+import {
+  buildParlayLegKey,
+  computeParlayMetrics,
+  createParlayLeg,
+  createSavedTicket,
+  deleteCloudTicket,
+  fetchCloudTickets,
+  loadActiveSlip,
+  loadBankrollPrefs,
+  loadSavedTickets,
+  mergeTicketsLists,
+  refreshTicketsWithLiveResults,
+  saveActiveSlip,
+  saveBankrollPrefs,
+  saveLocalTickets,
+  upsertCloudTicket,
+  type BankrollPreferences,
+  type ParlayLeg,
+  type SavedTicket,
+} from './services/parlayService';
+import type { PropRecommendation } from './utils/betting';
 import type { Game, League, Season, SyncRun, Team, TeamStanding } from './types/database';
 
 type TabKey = 'games' | 'leaders' | 'compare' | 'standings' | 'explore';
@@ -114,6 +137,74 @@ export function App() {
   const [proSub, setProSub] = useState<ProSubscriptionState | null>(null);
   const [showProModal, setShowProModal] = useState(false);
   const hasProAccess = !billingEnabled || Boolean(proSub);
+
+  // Parlay Builder & Ticket ROI Tracker
+  const [slipLegs, setSlipLegs] = useState<ParlayLeg[]>(loadActiveSlip);
+  const [savedTickets, setSavedTickets] = useState<SavedTicket[]>(loadSavedTickets);
+  const [bankrollPrefs, setBankrollPrefs] = useState<BankrollPreferences>(loadBankrollPrefs);
+  const [showParlayModal, setShowParlayModal] = useState(false);
+  const [parlayInitialTab, setParlayInitialTab] = useState<'builder' | 'history'>('builder');
+  const [refreshingTickets, setRefreshingTickets] = useState(false);
+
+  const slipLegKeys = useMemo(
+    () => new Set(slipLegs.map((l) => l.key)),
+    [slipLegs],
+  );
+  const slipMetrics = useMemo(
+    () => computeParlayMetrics(slipLegs, bankrollPrefs.stake, bankrollPrefs.bankroll),
+    [slipLegs, bankrollPrefs.stake, bankrollPrefs.bankroll],
+  );
+
+  useEffect(() => {
+    saveActiveSlip(slipLegs);
+  }, [slipLegs]);
+
+  useEffect(() => {
+    saveBankrollPrefs(bankrollPrefs);
+  }, [bankrollPrefs]);
+
+  useEffect(() => {
+    saveLocalTickets(savedTickets);
+  }, [savedTickets]);
+
+  // Sync saved parlay tickets with Supabase when user signs in
+  useEffect(() => {
+    if (!authUser) return;
+    let active = true;
+    void fetchCloudTickets(authUser.id).then((cloud) => {
+      if (!active || !cloud) return;
+      setSavedTickets((prev) => mergeTicketsLists(prev, cloud));
+    });
+    return () => {
+      active = false;
+    };
+  }, [authUser]);
+
+  const handleRefreshTickets = useCallback(async (): Promise<number> => {
+    setRefreshingTickets(true);
+    try {
+      const current = loadSavedTickets();
+      const { tickets: nextTickets, updatedCount } = await refreshTicketsWithLiveResults(current);
+      setSavedTickets(nextTickets);
+      if (authUser && updatedCount > 0) {
+        void Promise.allSettled(
+          nextTickets.slice(0, 25).map((t) => upsertCloudTicket(authUser.id, t)),
+        );
+      }
+      return updatedCount;
+    } finally {
+      setRefreshingTickets(false);
+    }
+  }, [authUser]);
+
+  // Auto-grade pending tickets when opening the Parlay modal
+  useEffect(() => {
+    if (!showParlayModal) return;
+    if (savedTickets.some((t) => t.status === 'pending')) {
+      void handleRefreshTickets();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showParlayModal]);
 
   // Listen for Supabase Auth session changes (Google OAuth redirect + Email login/signup)
   useEffect(() => {
@@ -264,6 +355,83 @@ export function App() {
 
   const activeSport: 'basketball' | 'football' =
     activeLeague?.sport === 'football' ? 'football' : 'basketball';
+
+  const handleToggleSlipLeg = useCallback(
+    (game: Game, prop: PropRecommendation) => {
+      const key = buildParlayLegKey(game.id, prop.id);
+      setSlipLegs((prev) => {
+        const existing = prev.find((l) => l.key === key);
+        if (existing) {
+          const sameSelection =
+            existing.prop.pick === prop.pick &&
+            Math.abs(existing.prop.lineValue - prop.lineValue) < 0.01;
+          if (sameSelection) {
+            return prev.filter((l) => l.key !== key);
+          }
+          // Replace with customized simulated line/pick
+          const updated = createParlayLeg(game, prop, activeSport, activeLeague?.short_name);
+          return prev.map((l) => (l.key === key ? updated : l));
+        }
+        return [...prev, createParlayLeg(game, prop, activeSport, activeLeague?.short_name)];
+      });
+    },
+    [activeSport, activeLeague?.short_name],
+  );
+
+  const handleRemoveSlipLeg = useCallback((legKey: string) => {
+    setSlipLegs((prev) => prev.filter((l) => l.key !== legKey));
+  }, []);
+
+  const handleUpdateLegOdds = useCallback((legKey: string, odds: number | undefined) => {
+    setSlipLegs((prev) =>
+      prev.map((l) => (l.key === legKey ? { ...l, customMultiplier: odds } : l)),
+    );
+  }, []);
+
+  const handleSaveTicket = useCallback(
+    (title: string): SavedTicket | null => {
+      if (slipLegs.length === 0) return null;
+      const ticket = createSavedTicket({
+        title,
+        legs: slipLegs,
+        currency: bankrollPrefs.currency,
+        stake: bankrollPrefs.stake,
+        bankroll: bankrollPrefs.bankroll,
+      });
+      setSavedTickets((prev) => [ticket, ...prev]);
+      setSlipLegs([]);
+      if (authUser) {
+        void upsertCloudTicket(authUser.id, ticket);
+      }
+      return ticket;
+    },
+    [slipLegs, bankrollPrefs, authUser],
+  );
+
+  const handleDeleteTicket = useCallback(
+    (ticketId: string) => {
+      setSavedTickets((prev) => prev.filter((t) => t.id !== ticketId));
+      if (authUser) {
+        void deleteCloudTicket(authUser.id, ticketId);
+      }
+    },
+    [authUser],
+  );
+
+  const handleCloneTicketToSlip = useCallback((ticket: SavedTicket) => {
+    setSlipLegs(
+      ticket.legs.map((l) => ({
+        ...l,
+        status: 'pending',
+        statusLabel: undefined,
+      })),
+    );
+    setBankrollPrefs((prev) => ({
+      ...prev,
+      currency: ticket.currency,
+      stake: ticket.stake,
+    }));
+  }, []);
   const sportLeagues = leagues.filter(
     (l) => (l.sport === 'football' ? 'football' : 'basketball') === activeSport,
   );
@@ -568,6 +736,28 @@ export function App() {
               </button>
             )}
 
+            <button
+              type="button"
+              onClick={() => {
+                setParlayInitialTab(slipLegs.length > 0 ? 'builder' : savedTickets.length > 0 ? 'history' : 'builder');
+                setShowParlayModal(true);
+              }}
+              className={`inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1.5 rounded-lg border transition-colors whitespace-nowrap ${
+                slipLegs.length > 0
+                  ? 'bg-blue-500/18 text-blue-200 border-blue-400/45 hover:bg-blue-500/28'
+                  : 'bg-white/[0.04] text-slate-200 border-white/[0.1] hover:bg-white/[0.08]'
+              }`}
+              title="Abrir Constructor de Combinadas e Historial de ROI"
+            >
+              <Layers className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span className="hidden sm:inline">Boleto</span>
+              {(slipLegs.length > 0 || savedTickets.length > 0) && (
+                <span className="px-1.5 py-0.2 rounded bg-white/[0.12] text-[10px] font-bold tabular-nums text-white">
+                  {slipLegs.length > 0 ? slipLegs.length : savedTickets.length}
+                </span>
+              )}
+            </button>
+
             {installPrompt && (
               <button
                 onClick={handleInstallPwa}
@@ -769,6 +959,8 @@ export function App() {
           toggleSignal={sidebarToggleTick}
           isPro={hasProAccess}
           activePropId={activePropView?.prop.id ?? null}
+          slipLegKeys={slipLegKeys}
+          onToggleSlipLeg={handleToggleSlipLeg}
           onSelectProp={(selection) =>
             navigateWithTransition(() => setActivePropView(selection), true)
           }
@@ -918,6 +1110,10 @@ export function App() {
               context={activePropView.context}
               sport={activeSport}
               isPro={hasProAccess}
+              isInSlip={slipLegKeys.has(
+                buildParlayLegKey(activePropView.game.id, activePropView.prop.id),
+              )}
+              onToggleSlipLeg={handleToggleSlipLeg}
               onBack={() => setActivePropView(null)}
               onSelectProp={(nextProp) =>
                 setActivePropView((prev) => (prev ? { ...prev, prop: nextProp } : null))
@@ -1053,6 +1249,8 @@ export function App() {
           game={selectedGame}
           sport={activeSport}
           isPro={hasProAccess}
+          slipLegKeys={slipLegKeys}
+          onToggleSlipLeg={handleToggleSlipLeg}
           onClose={() => setSelectedGame(null)}
           onSelectPlayer={(pid) => setSelectedPlayerId(pid)}
           onOpenProModal={() => setShowProModal(true)}
@@ -1135,6 +1333,50 @@ export function App() {
           onToggleFavorite={toggleFavoriteLeague}
           onSelectLeague={(lg) => void handleSelectLeague(lg)}
           onClose={() => setShowLeaguePicker(false)}
+        />
+      )}
+
+      {/* Floating Quick Parlay Slip Pill */}
+      {slipLegs.length > 0 && !showParlayModal && (
+        <button
+          type="button"
+          onClick={() => {
+            setParlayInitialTab('builder');
+            setShowParlayModal(true);
+          }}
+          className="fixed right-3 sm:right-5 bottom-[4.75rem] md:bottom-5 z-30 inline-flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-[#131926]/95 backdrop-blur border border-blue-400/50 shadow-xl shadow-black/60 hover:bg-[#1a2234] transition-colors text-left"
+          aria-label={`Abrir boleto con ${slipLegs.length} selecciones y cuota ${slipMetrics.totalOdds.toFixed(2)}x`}
+        >
+          <span className="w-8 h-8 rounded-lg bg-blue-500/20 border border-blue-400/40 text-blue-200 flex items-center justify-center shrink-0">
+            <Layers className="w-4 h-4" aria-hidden="true" />
+          </span>
+          <span className="min-w-0 tabular-nums">
+            <span className="block text-xs font-bold text-white leading-tight">
+              Boleto · {slipLegs.length} {slipLegs.length === 1 ? 'pick' : 'picks'}
+            </span>
+            <span className="block text-[11px] font-semibold text-blue-300 leading-tight mt-0.5">
+              {slipMetrics.totalOdds.toFixed(2)}x · Prob. {slipMetrics.combinedProbPct.toFixed(0)}%
+            </span>
+          </span>
+        </button>
+      )}
+
+      {showParlayModal && (
+        <ParlayBuilderModal
+          slipLegs={slipLegs}
+          savedTickets={savedTickets}
+          bankrollPrefs={bankrollPrefs}
+          initialTab={parlayInitialTab}
+          refreshingHistory={refreshingTickets}
+          onUpdateBankrollPrefs={setBankrollPrefs}
+          onRemoveLeg={handleRemoveSlipLeg}
+          onUpdateLegOdds={handleUpdateLegOdds}
+          onClearSlip={() => setSlipLegs([])}
+          onSaveTicket={handleSaveTicket}
+          onRefreshHistory={handleRefreshTickets}
+          onDeleteTicket={handleDeleteTicket}
+          onCloneTicketToSlip={handleCloneTicketToSlip}
+          onClose={() => setShowParlayModal(false)}
         />
       )}
 

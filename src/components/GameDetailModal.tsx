@@ -14,7 +14,9 @@ import {
   User,
   Lock,
   ArrowLeft,
+  Check,
   History,
+  Plus,
 } from 'lucide-react';
 import {
   fetchFootballGameBettingContext,
@@ -37,6 +39,7 @@ import {
   PRO_CONFIDENCE_THRESHOLD,
   summarizeTeamRecent,
   type FootballMarketCategory,
+  type PropRecommendation,
   type PropStrategyMode,
 } from '../utils/betting';
 import {
@@ -61,6 +64,8 @@ interface GameDetailModalProps {
   game: Game;
   sport?: 'basketball' | 'football';
   isPro: boolean;
+  slipLegKeys?: Set<string>;
+  onToggleSlipLeg?: (game: Game, prop: PropRecommendation) => void;
   onClose: () => void;
   onSelectPlayer: (playerId: number) => void;
   onOpenProModal: () => void;
@@ -165,6 +170,8 @@ export function GameDetailModal({
   game: initialGame,
   sport = 'basketball',
   isPro,
+  slipLegKeys,
+  onToggleSlipLeg,
   onClose,
   onSelectPlayer,
   onOpenProModal,
@@ -1574,6 +1581,36 @@ export function GameDetailModal({
                             <span className="text-[10px] font-medium text-slate-400">
                               ({prop.confidenceTier})
                             </span>
+                            {!locked && onToggleSlipLeg && (() => {
+                              const inSlip = Boolean(slipLegKeys?.has(`${game.id}__${prop.id}`));
+                              return (
+                                <button
+                                  type="button"
+                                  aria-pressed={inSlip}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    onToggleSlipLeg(game, prop);
+                                  }}
+                                  className={`ml-1 inline-flex items-center gap-1 text-[10px] font-bold px-2 py-1 rounded-md border transition-colors ${
+                                    inSlip
+                                      ? 'bg-blue-500/20 text-blue-200 border-blue-400/50 hover:bg-blue-500/30'
+                                      : 'bg-white/[0.06] text-slate-200 border-white/[0.12] hover:bg-white/[0.14]'
+                                  }`}
+                                >
+                                  {inSlip ? (
+                                    <>
+                                      <Check className="w-3 h-3" aria-hidden="true" />
+                                      <span>En boleto</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Plus className="w-3 h-3" aria-hidden="true" />
+                                      <span>Boleto</span>
+                                    </>
+                                  )}
+                                </button>
+                              );
+                            })()}
                           </div>
                         </div>
                       </div>

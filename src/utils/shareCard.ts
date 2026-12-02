@@ -1,4 +1,11 @@
 import type { PlayerSeasonAverage } from '../types/database';
+import {
+  formatMoney,
+  getLegMultiplier,
+  type ParlayLeg,
+  type SavedTicketStatus,
+  type TicketCurrency,
+} from '../services/parlayService';
 
 function roundRect(
   ctx: CanvasRenderingContext2D,
@@ -191,6 +198,175 @@ export function downloadCompareCard(a: PlayerSeasonAverage, b: PlayerSeasonAvera
 
   const link = document.createElement('a');
   link.download = `comparativa-${a.full_name.split(' ').pop()}-vs-${b.full_name.split(' ').pop()}.png`.toLowerCase();
+  link.href = canvas.toDataURL('image/png');
+  link.click();
+}
+
+export function downloadParlayTicketCard(params: {
+  title: string;
+  legs: ParlayLeg[];
+  currency: TicketCurrency;
+  stake: number;
+  totalOdds: number;
+  combinedProbPct: number;
+  potentialReturn: number;
+  status?: SavedTicketStatus;
+  settledReturn?: number;
+}) {
+  const shownLegs = params.legs.slice(0, 10);
+  const rowH = 74;
+  const headerH = 148;
+  const footerH = 168;
+  const width = 920;
+  const height = headerH + shownLegs.length * rowH + footerH;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  // Background
+  const bg = ctx.createLinearGradient(0, 0, width, height);
+  bg.addColorStop(0, '#090d16');
+  bg.addColorStop(1, '#111622');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, width, height);
+
+  // Top subtle border glow
+  ctx.fillStyle = '#38bdf8';
+  ctx.fillRect(0, 0, width, 4);
+
+  // Header brand + date
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '700 15px system-ui, sans-serif';
+  ctx.fillText('COURTVISION · BOLETO DE ESTUDIO', 44, 48);
+
+  // Status badge on top right
+  const statusMap: Record<SavedTicketStatus, { label: string; bg: string; fg: string }> = {
+    won: { label: 'GANADO', bg: 'rgba(16,185,129,0.2)', fg: '#34d399' },
+    lost: { label: 'NO SALIÓ', bg: 'rgba(244,63,94,0.2)', fg: '#fb7185' },
+    push: { label: 'REEMBOLSO', bg: 'rgba(148,163,184,0.2)', fg: '#cbd5e1' },
+    pending: { label: 'EN ESTUDIO', bg: 'rgba(56,189,248,0.18)', fg: '#38bdf8' },
+  };
+  const st = statusMap[params.status ?? 'pending'];
+  ctx.fillStyle = st.bg;
+  roundRect(ctx, width - 204, 26, 160, 34, 8);
+  ctx.fill();
+  ctx.fillStyle = st.fg;
+  ctx.font = '800 14px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(st.label, width - 124, 48);
+
+  // Title
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '800 32px system-ui, sans-serif';
+  const titleTxt =
+    params.title.length > 36 ? `${params.title.slice(0, 35)}…` : params.title;
+  ctx.fillText(titleTxt, 44, 96);
+
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '600 16px system-ui, sans-serif';
+  ctx.fillText(
+    `${params.legs.length} ${params.legs.length === 1 ? 'selección' : 'selecciones'} · Prob. conjunta ${params.combinedProbPct.toFixed(1)}% · Cuota ${params.totalOdds.toFixed(2)}x`,
+    44,
+    126,
+  );
+
+  // Legs rows
+  shownLegs.forEach((leg, idx) => {
+    const y = headerH + idx * rowH;
+    ctx.fillStyle = 'rgba(255,255,255,0.035)';
+    roundRect(ctx, 44, y, width - 88, rowH - 12, 12);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // Left status accent stripe
+    const stripeColor =
+      leg.status === 'won'
+        ? '#34d399'
+        : leg.status === 'lost'
+          ? '#fb7185'
+          : leg.status === 'live'
+            ? '#fbbf24'
+            : '#38bdf8';
+    ctx.fillStyle = stripeColor;
+    roundRect(ctx, 44, y, 5, rowH - 12, 3);
+    ctx.fill();
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 18px system-ui, sans-serif';
+    const subj = `${leg.prop.subjectName} — ${leg.prop.pickLabel}`;
+    ctx.fillText(subj.length > 48 ? `${subj.slice(0, 47)}…` : subj, 64, y + 27);
+
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '500 14px system-ui, sans-serif';
+    ctx.fillText(
+      `${leg.matchupLabel} · ${leg.prop.marketLabel}${leg.statusLabel ? ` · ${leg.statusLabel}` : ''}`,
+      64,
+      y + 50,
+    );
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '800 20px system-ui, sans-serif';
+    ctx.fillText(`${getLegMultiplier(leg).toFixed(2)}x`, width - 62, y + 28);
+
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '600 13px system-ui, sans-serif';
+    ctx.fillText(`Conf. ${leg.prop.confidence}%`, width - 62, y + 49);
+  });
+
+  // Footer KPI summary
+  const fy = headerH + shownLegs.length * rowH + 14;
+  const kpis = [
+    { label: 'CUOTA TOTAL', value: `${params.totalOdds.toFixed(2)}x`, color: '#38bdf8' },
+    { label: 'PROB. CONJUNTA', value: `${params.combinedProbPct.toFixed(1)}%`, color: '#f8fafc' },
+    { label: 'STAKE', value: formatMoney(params.stake, params.currency), color: '#f8fafc' },
+    {
+      label: params.status === 'won' ? 'RETORNO REAL' : 'RETORNO POTENCIAL',
+      value: formatMoney(
+        params.status === 'won' && params.settledReturn != null
+          ? params.settledReturn
+          : params.potentialReturn,
+        params.currency,
+      ),
+      color: params.status === 'lost' ? '#fb7185' : '#34d399',
+    },
+  ];
+
+  const boxW = (width - 88 - 36) / 4;
+  kpis.forEach((k, idx) => {
+    const x = 44 + idx * (boxW + 12);
+    ctx.fillStyle = 'rgba(255,255,255,0.04)';
+    roundRect(ctx, x, fy, boxW, 88, 12);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.09)';
+    ctx.stroke();
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '700 12px system-ui, sans-serif';
+    ctx.fillText(k.label, x + 16, fy + 30);
+
+    ctx.fillStyle = k.color;
+    ctx.font = '800 24px system-ui, sans-serif';
+    ctx.fillText(k.value, x + 16, fy + 66);
+  });
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#64748b';
+  ctx.font = '600 14px system-ui, sans-serif';
+  ctx.fillText('CourtVision Stats · Análisis deportivo informativo (Web & Android)', width / 2, height - 24);
+
+  const link = document.createElement('a');
+  const slug = params.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 32) || 'boleto';
+  link.download = `courtvision-${slug}.png`;
   link.href = canvas.toDataURL('image/png');
   link.click();
 }

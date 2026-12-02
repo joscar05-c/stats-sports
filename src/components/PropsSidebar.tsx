@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowUpDown,
+  Check,
   ChevronLeft,
   ChevronRight,
   Lock,
+  Plus,
   Shield,
   SlidersHorizontal,
   User,
@@ -55,6 +57,8 @@ interface PropsSidebarProps {
   toggleSignal?: number;
   isPro: boolean;
   activePropId: string | null;
+  slipLegKeys?: Set<string>;
+  onToggleSlipLeg?: (game: Game, prop: PropRecommendation) => void;
   onSelectProp: (selection: SelectedPropPayload) => void;
   onOpenProModal: () => void;
   onDesktopExpandedChange?: (expanded: boolean) => void;
@@ -91,6 +95,8 @@ export function PropsSidebar({
   toggleSignal = 0,
   isPro,
   activePropId,
+  slipLegKeys,
+  onToggleSlipLeg,
   onSelectProp,
   onOpenProModal,
   onDesktopExpandedChange,
@@ -836,112 +842,148 @@ export function PropsSidebar({
                     ? 'bg-rose-500/12 text-rose-300 border-rose-500/25'
                     : 'bg-white/[0.05] text-slate-300 border-white/[0.1]';
 
+              const inSlip = Boolean(slipLegKeys?.has(`${focusedGame.id}__${prop.id}`));
+
               return (
-                <button
+                <div
                   key={prop.id}
-                  type="button"
-                  onClick={() => {
-                    if (!focusedGame || !focusedContext) return;
-                    onSelectProp({
-                      game: focusedGame,
-                      prop,
-                      context: focusedContext,
-                    });
-                    if (isMobileOverlay) requestMobileClose();
-                  }}
-                  className={`relative w-full text-left rounded-lg border p-2.5 pl-3.5 space-y-1.5 overflow-hidden transition-colors ${
+                  className={`relative w-full rounded-lg border overflow-hidden transition-colors ${
                     isActive
                       ? 'bg-[#181c25] border-blue-400/60'
-                      : 'sb-card hover:border-white/[0.18]'
+                      : inSlip
+                        ? 'sb-card border-blue-400/45'
+                        : 'sb-card hover:border-white/[0.18]'
                   }`}
                 >
                   {/* Left Confidence Stripe */}
                   <span className={`absolute left-0 top-0 bottom-0 w-1 ${stripeColor}`} />
 
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded border shrink-0 bg-white/[0.04] text-slate-300 border-white/[0.08]">
-                        {prop.scope === 'team' ? 'Equipo' : 'Jugador'}
-                      </span>
-                      <span className="text-xs font-bold text-white truncate">
-                        {prop.subjectName}
-                      </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!focusedGame || !focusedContext) return;
+                      onSelectProp({
+                        game: focusedGame,
+                        prop,
+                        context: focusedContext,
+                      });
+                      if (isMobileOverlay) requestMobileClose();
+                    }}
+                    className="w-full text-left p-2.5 pl-3.5 pb-1.5 space-y-1.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded border shrink-0 bg-white/[0.04] text-slate-300 border-white/[0.08]">
+                          {prop.scope === 'team' ? 'Equipo' : 'Jugador'}
+                        </span>
+                        <span className="text-xs font-bold text-white truncate">
+                          {prop.subjectName}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0 tabular-nums">
+                        <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-white/[0.05] text-slate-300 border border-white/[0.08]">
+                          {prop.estimatedMultiplier.toFixed(2)}x
+                        </span>
+                        <span className="text-[11px] font-bold text-slate-100">
+                          {prop.confidence}%
+                        </span>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-1.5 shrink-0 tabular-nums">
-                      <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-white/[0.05] text-slate-300 border border-white/[0.08]">
-                        {prop.estimatedMultiplier.toFixed(2)}x
-                      </span>
-                      <span className="text-[11px] font-bold text-slate-100">
-                        {prop.confidence}%
-                      </span>
+
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] text-slate-400 truncate">{prop.marketLabel}</span>
+                      {locked ? (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-200 bg-white/[0.06] border border-white/[0.12] px-2 py-0.5 rounded shrink-0">
+                          <Lock className="w-3 h-3" aria-hidden="true" />
+                          Plan Pro
+                        </span>
+                      ) : (
+                        <span
+                          className={`text-[11px] font-bold px-2 py-0.5 rounded tabular-nums shrink-0 ${
+                            prop.pick === 'OVER' || prop.pick === 'DC'
+                              ? 'sb-neon-over'
+                              : prop.pick === 'UNDER'
+                                ? 'sb-neon-under'
+                                : 'bg-white/[0.08] text-slate-100 border border-white/[0.14]'
+                          }`}
+                        >
+                          {prop.pickLabel}
+                        </span>
+                      )}
                     </div>
-                  </div>
 
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] text-slate-400 truncate">{prop.marketLabel}</span>
-                    {locked ? (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-200 bg-white/[0.06] border border-white/[0.12] px-2 py-0.5 rounded shrink-0">
-                        <Lock className="w-3 h-3" aria-hidden="true" />
-                        Plan Pro
-                      </span>
-                    ) : (
-                      <span
-                        className={`text-[11px] font-bold px-2 py-0.5 rounded tabular-nums shrink-0 ${
-                          prop.pick === 'OVER' || prop.pick === 'DC'
-                            ? 'sb-neon-over'
-                            : prop.pick === 'UNDER'
-                              ? 'sb-neon-under'
-                              : 'bg-white/[0.08] text-slate-100 border border-white/[0.14]'
-                        }`}
-                      >
-                        {prop.pickLabel}
-                      </span>
-                    )}
-                  </div>
+                    {/* Confidence Bar */}
+                    <div className="w-full h-1 rounded-full bg-white/[0.07] overflow-hidden">
+                      <div
+                        className={`h-full rounded-full ${confBarColor}`}
+                        style={{ width: `${prop.confidence}%` }}
+                      />
+                    </div>
+                  </button>
 
-                  {/* Confidence Bar */}
-                  <div className="w-full h-1 rounded-full bg-white/[0.07] overflow-hidden">
-                    <div
-                      className={`h-full rounded-full ${confBarColor}`}
-                      style={{ width: `${prop.confidence}%` }}
-                    />
-                  </div>
-
-                  {/* Engine Context Badges + Live Status */}
-                  <div className="flex flex-wrap items-center gap-1 pt-0.5">
-                    {!locked && liveStatus && (
-                      <span
-                        className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border tabular-nums ${statusPillClass}`}
-                      >
-                        {liveStatus.label}
-                      </span>
-                    )}
-                    {locked &&
-                      focusedGame.status === 'final' &&
-                      liveStatus &&
-                      (liveStatus.state === 'won' || liveStatus.state === 'lost') && (
+                  {/* Engine Context Badges + Live Status + Add to Slip */}
+                  <div className="px-2.5 pl-3.5 pb-2.5 pt-0.5 flex items-center justify-between gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1 min-w-0">
+                      {!locked && liveStatus && (
                         <span
                           className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border tabular-nums ${statusPillClass}`}
                         >
-                          {liveStatus.state === 'won' ? 'Salió (Pro)' : 'No salió (Pro)'}
+                          {liveStatus.label}
                         </span>
                       )}
-                    {!locked ? (
-                      prop.contextBadges.slice(0, 3).map((b, i) => (
-                        <span
-                          key={`${b.label}_${i}`}
-                          className={`text-[10px] font-medium px-1.5 py-0.5 rounded border tabular-nums ${contextBadgeClass(b.tone)}`}
-                        >
-                          {b.label}
+                      {locked &&
+                        focusedGame.status === 'final' &&
+                        liveStatus &&
+                        (liveStatus.state === 'won' || liveStatus.state === 'lost') && (
+                          <span
+                            className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border tabular-nums ${statusPillClass}`}
+                          >
+                            {liveStatus.state === 'won' ? 'Salió (Pro)' : 'No salió (Pro)'}
+                          </span>
+                        )}
+                      {!locked ? (
+                        prop.contextBadges.slice(0, 2).map((b, i) => (
+                          <span
+                            key={`${b.label}_${i}`}
+                            className={`text-[10px] font-medium px-1.5 py-0.5 rounded border tabular-nums ${contextBadgeClass(b.tone)}`}
+                          >
+                            {b.label}
+                          </span>
+                        ))
+                      ) : (
+                        <span className="text-[10px] text-slate-400">
+                          Incluye métricas de minutos, splits y descanso · Plan Pro
                         </span>
-                      ))
-                    ) : (
-                      <span className="text-[10px] text-slate-400">
-                        Incluye métricas de minutos, splits y descanso · Plan Pro
-                      </span>
+                      )}
+                    </div>
+
+                    {!locked && onToggleSlipLeg && (
+                      <button
+                        type="button"
+                        aria-pressed={inSlip}
+                        onClick={() => onToggleSlipLeg(focusedGame, prop)}
+                        className={`shrink-0 inline-flex items-center gap-1 text-[10px] font-bold px-2 py-1 rounded-md border transition-colors ${
+                          inSlip
+                            ? 'bg-blue-500/20 text-blue-200 border-blue-400/50 hover:bg-blue-500/30'
+                            : 'bg-white/[0.05] text-slate-200 border-white/[0.12] hover:bg-white/[0.12]'
+                        }`}
+                        title={inSlip ? 'Quitar del boleto de combinada' : 'Agregar al boleto de combinada'}
+                      >
+                        {inSlip ? (
+                          <>
+                            <Check className="w-3 h-3" aria-hidden="true" />
+                            <span>En boleto</span>
+                          </>
+                        ) : (
+                          <>
+                            <Plus className="w-3 h-3" aria-hidden="true" />
+                            <span>Boleto</span>
+                          </>
+                        )}
+                      </button>
                     )}
                   </div>
-                </button>
+                </div>
               );
             })
               )}
