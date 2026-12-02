@@ -9,6 +9,7 @@ import {
   Layers,
   LogIn,
   PanelLeft,
+  Radar,
   RefreshCw,
   Search,
   ShieldCheck,
@@ -37,6 +38,7 @@ import { LeadersView } from './components/LeadersView';
 import { CompareView } from './components/CompareView';
 import { StandingsView } from './components/StandingsView';
 import { ExploreView } from './components/ExploreView';
+import { RadarView } from './components/RadarView';
 import { PropsSidebar, type SelectedPropPayload } from './components/PropsSidebar';
 import { PropAnalysisView } from './components/PropAnalysisView';
 import { LeaguePickerModal } from './components/LeaguePickerModal';
@@ -70,7 +72,7 @@ import {
 import type { PropRecommendation } from './utils/betting';
 import type { Game, League, Season, SyncRun, Team, TeamStanding } from './types/database';
 
-type TabKey = 'games' | 'leaders' | 'compare' | 'standings' | 'explore';
+type TabKey = 'radar' | 'games' | 'leaders' | 'compare' | 'standings' | 'explore';
 
 const FAV_LEAGUES_STORAGE_KEY = 'cv_favorite_leagues_v1';
 const DEFAULT_QUICK_LEAGUE_SLUGS = [
@@ -118,12 +120,21 @@ export function App() {
   const [propsDrawerOpen, setPropsDrawerOpen] = useState(false);
 
   // Drill-down Modals & Active Main Prop View
-  const [activePropView, setActivePropView] = useState<SelectedPropPayload | null>(null);
+  const [activePropView, setActivePropView] = useState<
+    (SelectedPropPayload & { sport?: 'basketball' | 'football' }) | null
+  >(null);
   const [selectedGame, setSelectedGame] = useState<Game | null>(null);
+  const [selectedGameSport, setSelectedGameSport] = useState<'basketball' | 'football' | null>(
+    null,
+  );
   const [selectedPlayerId, setSelectedPlayerId] = useState<number | null>(null);
+  const [selectedPlayerSport, setSelectedPlayerSport] = useState<'basketball' | 'football' | null>(
+    null,
+  );
   const [selectedTeam, setSelectedTeam] = useState<{
     team: Team;
     standing?: TeamStanding;
+    sport?: 'basketball' | 'football';
   } | null>(null);
 
   // User Auth & Subscription PRO ($5 USD / S/ 19 PEN)
@@ -357,7 +368,14 @@ export function App() {
     activeLeague?.sport === 'football' ? 'football' : 'basketball';
 
   const handleToggleSlipLeg = useCallback(
-    (game: Game, prop: PropRecommendation) => {
+    (
+      game: Game,
+      prop: PropRecommendation,
+      sportOverride?: 'basketball' | 'football',
+      leagueNameOverride?: string,
+    ) => {
+      const effSport = sportOverride ?? activeSport;
+      const effLeagueName = leagueNameOverride ?? activeLeague?.short_name;
       const key = buildParlayLegKey(game.id, prop.id);
       setSlipLegs((prev) => {
         const existing = prev.find((l) => l.key === key);
@@ -369,10 +387,10 @@ export function App() {
             return prev.filter((l) => l.key !== key);
           }
           // Replace with customized simulated line/pick
-          const updated = createParlayLeg(game, prop, activeSport, activeLeague?.short_name);
+          const updated = createParlayLeg(game, prop, effSport, effLeagueName);
           return prev.map((l) => (l.key === key ? updated : l));
         }
-        return [...prev, createParlayLeg(game, prop, activeSport, activeLeague?.short_name)];
+        return [...prev, createParlayLeg(game, prop, effSport, effLeagueName)];
       });
     },
     [activeSport, activeLeague?.short_name],
@@ -641,6 +659,7 @@ export function App() {
   };
 
   const navItems: Array<{ key: TabKey; label: string; icon: typeof Calendar }> = [
+    { key: 'radar', label: 'Radar', icon: Radar },
     { key: 'games', label: 'Partidos', icon: Calendar },
     { key: 'leaders', label: 'Líderes', icon: Flame },
     { key: 'compare', label: 'Comparar', icon: ArrowLeftRight },
@@ -1007,7 +1026,7 @@ export function App() {
             </div>
           ) : (
             <>
-              {sportLeagues.length > 1 && !activePropView && (() => {
+              {sportLeagues.length > 1 && !activePropView && tab !== 'radar' && (() => {
                 const favInSport = sportLeagues.filter((lg) => favoriteLeagueIds.includes(lg.id));
                 const quickBase = favInSport.length > 0
                   ? favInSport
@@ -1108,29 +1127,62 @@ export function App() {
               game={activePropView.game}
               prop={activePropView.prop}
               context={activePropView.context}
-              sport={activeSport}
+              sport={activePropView.sport ?? activeSport}
               isPro={hasProAccess}
               isInSlip={slipLegKeys.has(
                 buildParlayLegKey(activePropView.game.id, activePropView.prop.id),
               )}
-              onToggleSlipLeg={handleToggleSlipLeg}
+              onToggleSlipLeg={(gm, pr) =>
+                handleToggleSlipLeg(gm, pr, activePropView.sport ?? activeSport)
+              }
               onBack={() => setActivePropView(null)}
               onSelectProp={(nextProp) =>
                 setActivePropView((prev) => (prev ? { ...prev, prop: nextProp } : null))
               }
-              onOpenGameModal={(game) => setSelectedGame(game)}
-              onOpenPlayerModal={(pid) => setSelectedPlayerId(pid)}
+              onOpenGameModal={(game) => {
+                setSelectedGameSport(activePropView.sport ?? activeSport);
+                setSelectedGame(game);
+              }}
+              onOpenPlayerModal={(pid) => {
+                setSelectedPlayerSport(activePropView.sport ?? activeSport);
+                setSelectedPlayerId(pid);
+              }}
               onOpenProModal={() => setShowProModal(true)}
             />
           ) : (
             <>
+              {tab === 'radar' && (
+                <RadarView
+                  key={`radar_${syncVersion}`}
+                  leagues={leagues}
+                  isPro={hasProAccess}
+                  slipLegKeys={slipLegKeys}
+                  onToggleSlipLeg={handleToggleSlipLeg}
+                  onOpenPropAnalysis={(payload, sp) =>
+                    navigateWithTransition(() => setActivePropView({ ...payload, sport: sp }), true)
+                  }
+                  onSelectGame={(game, sp) => {
+                    setSelectedGameSport(sp);
+                    setSelectedGame(game);
+                  }}
+                  onSelectPlayer={(pid, sp) => {
+                    setSelectedPlayerSport(sp);
+                    setSelectedPlayerId(pid);
+                  }}
+                  onSelectTeam={(team, sp) => setSelectedTeam({ team, sport: sp })}
+                  onOpenProModal={() => setShowProModal(true)}
+                />
+              )}
               {tab === 'games' && (
                 <GamesView
                   key={`games_${activeLeague.id}_${syncVersion}`}
                   leagueId={activeLeague.id}
                   sport={activeSport}
                   leagueCode={activeSport === 'football' ? getFootballLeagueCode(activeLeague) : undefined}
-                  onSelectGame={(game) => setSelectedGame(game)}
+                  onSelectGame={(game) => {
+                    setSelectedGameSport(activeSport);
+                    setSelectedGame(game);
+                  }}
                   onGamesUpdated={(updatedGames) => {
                     setSelectedGame((prev) => {
                       if (!prev) return null;
@@ -1145,8 +1197,11 @@ export function App() {
                   leagueId={activeLeague.id}
                   seasonId={season.id}
                   sport={activeSport}
-                  onSelectPlayer={(pid) => setSelectedPlayerId(pid)}
-                  onSelectTeam={(team) => setSelectedTeam({ team })}
+                  onSelectPlayer={(pid) => {
+                    setSelectedPlayerSport(activeSport);
+                    setSelectedPlayerId(pid);
+                  }}
+                  onSelectTeam={(team) => setSelectedTeam({ team, sport: activeSport })}
                 />
               )}
               {tab === 'compare' && (
@@ -1163,15 +1218,20 @@ export function App() {
                   seasonId={season.id}
                   sport={activeSport}
                   leagueSlug={activeLeague.slug}
-                  onSelectTeam={(team, standing) => setSelectedTeam({ team, standing })}
+                  onSelectTeam={(team, standing) =>
+                    setSelectedTeam({ team, standing, sport: activeSport })
+                  }
                 />
               )}
               {tab === 'explore' && (
                 <ExploreView
                   key={`explore_${activeLeague.id}_${syncVersion}`}
                   league={activeLeague}
-                  onSelectPlayer={(pid) => setSelectedPlayerId(pid)}
-                  onSelectTeam={(team) => setSelectedTeam({ team })}
+                  onSelectPlayer={(pid) => {
+                    setSelectedPlayerSport(activeSport);
+                    setSelectedPlayerId(pid);
+                  }}
+                  onSelectTeam={(team) => setSelectedTeam({ team, sport: activeSport })}
                 />
               )}
             </>
@@ -1215,7 +1275,7 @@ export function App() {
         aria-label="Móvil"
         className="md:hidden fixed bottom-0 inset-x-0 z-30 sb-glass-header border-t border-b-0 pb-safe"
       >
-        <div className="grid grid-cols-5">
+        <div className="grid grid-cols-6">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = !activePropView && tab === item.key;
@@ -1225,14 +1285,14 @@ export function App() {
                 type="button"
                 aria-current={active ? 'page' : undefined}
                 onClick={() => switchMainTab(item.key)}
-                className={`relative flex flex-col items-center justify-center py-2 px-1 gap-0.5 text-[11px] font-semibold transition-colors ${
+                className={`relative flex flex-col items-center justify-center py-2 px-0.5 gap-0.5 text-[10px] font-semibold transition-colors ${
                   active ? 'text-white' : 'text-slate-400 hover:text-slate-200'
                 }`}
               >
                 {active && (
                   <span
                     aria-hidden="true"
-                    className="absolute top-0 inset-x-3 h-0.5 rounded-full bg-white"
+                    className="absolute top-0 inset-x-2 h-0.5 rounded-full bg-white"
                   />
                 )}
                 <Icon className="w-5 h-5" aria-hidden="true" />
@@ -1247,17 +1307,27 @@ export function App() {
       {selectedGame && (
         <GameDetailModal
           game={selectedGame}
-          sport={activeSport}
+          sport={selectedGameSport ?? activeSport}
           isPro={hasProAccess}
           slipLegKeys={slipLegKeys}
-          onToggleSlipLeg={handleToggleSlipLeg}
-          onClose={() => setSelectedGame(null)}
-          onSelectPlayer={(pid) => setSelectedPlayerId(pid)}
+          onToggleSlipLeg={(gm, pr) =>
+            handleToggleSlipLeg(gm, pr, selectedGameSport ?? activeSport)
+          }
+          onClose={() => {
+            setSelectedGame(null);
+            setSelectedGameSport(null);
+          }}
+          onSelectPlayer={(pid) => {
+            setSelectedPlayerSport(selectedGameSport ?? activeSport);
+            setSelectedPlayerId(pid);
+          }}
           onOpenProModal={() => setShowProModal(true)}
           onSelectGame={(game) => setSelectedGame(game)}
           onSelectTeam={(team, standing) => {
+            const sp = selectedGameSport ?? activeSport;
             setSelectedGame(null);
-            setSelectedTeam({ team, standing });
+            setSelectedGameSport(null);
+            setSelectedTeam({ team, standing, sport: sp });
           }}
         />
       )}
@@ -1266,11 +1336,16 @@ export function App() {
         <TeamDetailModal
           team={selectedTeam.team}
           standing={selectedTeam.standing}
-          sport={activeSport}
+          sport={selectedTeam.sport ?? activeSport}
           onClose={() => setSelectedTeam(null)}
-          onSelectPlayer={(pid) => setSelectedPlayerId(pid)}
+          onSelectPlayer={(pid) => {
+            setSelectedPlayerSport(selectedTeam.sport ?? activeSport);
+            setSelectedPlayerId(pid);
+          }}
           onSelectGame={(game) => {
+            const sp = selectedTeam.sport ?? activeSport;
             setSelectedTeam(null);
+            setSelectedGameSport(sp);
             setSelectedGame(game);
           }}
         />
@@ -1279,12 +1354,18 @@ export function App() {
       {selectedPlayerId != null && (
         <PlayerDetailModal
           playerId={selectedPlayerId}
-          sport={activeSport}
+          sport={selectedPlayerSport ?? activeSport}
           isPro={hasProAccess}
-          onClose={() => setSelectedPlayerId(null)}
+          onClose={() => {
+            setSelectedPlayerId(null);
+            setSelectedPlayerSport(null);
+          }}
           onOpenProModal={() => setShowProModal(true)}
           onSelectGame={(game) => {
+            const sp = selectedPlayerSport ?? activeSport;
             setSelectedPlayerId(null);
+            setSelectedPlayerSport(null);
+            setSelectedGameSport(sp);
             setSelectedGame(game);
           }}
         />
