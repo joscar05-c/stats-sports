@@ -1,26 +1,35 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
   Crown,
   Loader2,
   LogOut,
+  Plus,
+  Power,
   RefreshCw,
+  Search,
   ShieldCheck,
   Sparkles,
   Trash2,
   User,
+  UserPlus,
   X,
   XCircle,
 } from 'lucide-react';
 import {
+  adminGrantSubscription,
+  adminListSubscriptions,
   adminListYapeRequests,
+  adminManageSubscription,
   adminReviewYapeRequest,
   deleteMyAccount,
   signOutAccount,
+  type AdminSubscriptionRow,
   type AdminYapeRequestRow,
   type UserProfile,
 } from '../services/authService';
 import {
+  adminSetSubscriptionsEnabled,
   getRemainingProDays,
   PRO_MONTHLY_PRICE_PEN,
   PRO_MONTHLY_PRICE_USD,
@@ -32,14 +41,30 @@ import { ModalDialog } from './ModalDialog';
 interface AccountModalProps {
   profile: UserProfile;
   subscription: ProSubscriptionState | null;
+  billingEnabled: boolean;
+  onBillingSettingsChanged: (enabled: boolean) => void;
   onClose: () => void;
   onOpenProModal: () => void;
   onSignedOut: () => void;
 }
 
+function formatAdminError(err: unknown, fallback: string): string {
+  const msg = err instanceof Error ? err.message : String(err ?? '');
+  if (
+    msg.includes('Could not find the function') ||
+    msg.includes('PGRST202') ||
+    msg.includes('does not exist')
+  ) {
+    return 'Falta ejecutar la migración 20261202_billing_toggle_and_admin_subscriptions.sql en Supabase SQL Editor.';
+  }
+  return msg || fallback;
+}
+
 export function AccountModal({
   profile,
   subscription,
+  billingEnabled,
+  onBillingSettingsChanged,
   onClose,
   onOpenProModal,
   onSignedOut,
@@ -50,10 +75,20 @@ export function AccountModal({
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  // Admin state
+  const [adminTab, setAdminTab] = useState<'subscriptions' | 'yape'>('subscriptions');
   const [yapeReqs, setYapeReqs] = useState<AdminYapeRequestRow[]>([]);
+  const [subscriptions, setSubscriptions] = useState<AdminSubscriptionRow[]>([]);
   const [loadingAdmin, setLoadingAdmin] = useState(false);
+  const [togglingBilling, setTogglingBilling] = useState(false);
   const [reviewingId, setReviewingId] = useState<number | null>(null);
-  const [adminMsg, setAdminMsg] = useState<string | null>(null);
+  const [managingSubId, setManagingSubId] = useState<number | null>(null);
+  const [grantEmail, setGrantEmail] = useState('');
+  const [grantDays, setGrantDays] = useState<number>(30);
+  const [granting, setGranting] = useState(false);
+  const [subSearch, setSubSearch] = useState('');
+  const [adminMsg, setAdminMsg] = useState<{ text: string; tone: 'ok' | 'err' } | null>(null);
 
   const remainingDays = getRemainingProDays(subscription);
   const initials = (profile.fullName || profile.email || 'CV')
@@ -61,14 +96,25 @@ export function AccountModal({
     .slice(0, 2)
     .toUpperCase();
 
-  const loadAdminRequests = async () => {
+  const loadAdminData = async () => {
     if (!profile.isAdmin) return;
     setLoadingAdmin(true);
     try {
-      const rows = await adminListYapeRequests();
-      setYapeReqs(rows);
-    } catch {
-      // Ignore transient RPC error
+      const [reqResult, subResult] = await Promise.allSettled([
+        adminListYapeRequests(),
+        adminListSubscriptions(150),
+      ]);
+      if (reqResult.status === 'fulfilled') {
+        setYapeReqs(reqResult.value);
+      }
+      if (subResult.status === 'fulfilled') {
+        setSubscriptions(subResult.value);
+      } else {
+        setAdminMsg({
+          text: formatAdminError(subResult.reason, 'No se pudo cargar la lista de suscripciones.'),
+          tone: 'err',
+        });
+      }
     } finally {
       setLoadingAdmin(false);
     }
@@ -76,28 +122,128 @@ export function AccountModal({
 
   useEffect(() => {
     if (profile.isAdmin) {
-      void loadAdminRequests();
+      void loadAdminData();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile.isAdmin]);
+
+  const handleToggleGlobalBilling = async () => {
+    setTogglingBilling(true);
+    setAdminMsg(null);
+    const nextEnabled = !billingEnabled;
+    try {
+      const res = await adminSetSubscriptionsEnabled(nextEnabled);
+      onBillingSettingsChanged(res.subscriptionsEnabled);
+      setAdminMsg({
+        text: res.subscriptionsEnabled
+          ? 'Membresía ACTIVADA: el Plan Pro y los cobros ahora están habilitados.'
+          : 'Membresía DESACTIVADA: toda la web y app ahora son 100% gratis para todos.',
+        tone: 'ok',
+      });
+    } catch (err) {
+      setAdminMsg({
+        text: formatAdminError(err, 'No se pudo cambiar el estado de cobro.'),
+        tone: 'err',
+      });
+    } finally {
+      setTogglingBilling(false);
+    }
+  };
+
+  const handleGrantSubscription = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanEmail = grantEmail.trim().toLowerCase();
+    if (!cleanEmail || !cleanEmail.includes('@')) {
+      setAdminMsg({ text: 'Ingresa un correo electrónico válido.', tone: 'err' });
+      return;
+    }
+    setGranting(true);
+    setAdminMsg(null);
+    try {
+      const row = await adminGrantSubscription(cleanEmail, grantDays);
+      setGrantEmail('');
+      setAdminMsg({
+        text: `PRO activado para ${row.email} (${grantDays} días · Código: ${row.access_code}).`,
+        tone: 'ok',
+      });
+      await loadAdminData();
+    } catch (err) {
+      setAdminMsg({
+        text: formatAdminError(err, 'No se pudo activar la suscripción.'),
+        tone: 'err',
+      });
+    } finally {
+      setGranting(false);
+    }
+  };
+
+  const handleManageSubscription = async (
+    subId: number,
+    action: 'activate' | 'deactivate' | 'extend',
+    email: string,
+  ) => {
+    setManagingSubId(subId);
+    setAdminMsg(null);
+    try {
+      await adminManageSubscription(subId, action, 30);
+      setAdminMsg({
+        text:
+          action === 'deactivate'
+            ? `Suscripción de ${email} desactivada.`
+            : action === 'extend'
+              ? `Suscripción de ${email} extendida +30 días.`
+              : `Suscripción de ${email} activada por 30 días.`,
+        tone: 'ok',
+      });
+      await loadAdminData();
+    } catch (err) {
+      setAdminMsg({
+        text: formatAdminError(err, 'No se pudo actualizar la suscripción.'),
+        tone: 'err',
+      });
+    } finally {
+      setManagingSubId(null);
+    }
+  };
 
   const handleReview = async (requestId: number, decision: 'approved' | 'rejected') => {
     setReviewingId(requestId);
     setAdminMsg(null);
     try {
       const res = await adminReviewYapeRequest(requestId, decision);
-      setAdminMsg(
-        decision === 'approved'
-          ? `Pago #${requestId} aprobado · Código generado: ${res.access_code}`
-          : `Solicitud #${requestId} rechazada.`,
-      );
-      await loadAdminRequests();
+      setAdminMsg({
+        text:
+          decision === 'approved'
+            ? `Pago #${requestId} aprobado · Código generado: ${res.access_code}`
+            : `Solicitud #${requestId} rechazada.`,
+        tone: 'ok',
+      });
+      await loadAdminData();
     } catch (err) {
-      setAdminMsg(err instanceof Error ? err.message : 'No se pudo actualizar la solicitud.');
+      setAdminMsg({
+        text: formatAdminError(err, 'No se pudo actualizar la solicitud.'),
+        tone: 'err',
+      });
     } finally {
       setReviewingId(null);
     }
   };
+
+  const filteredSubscriptions = useMemo(() => {
+    const q = subSearch.trim().toLowerCase();
+    if (!q) return subscriptions;
+    return subscriptions.filter(
+      (s) =>
+        s.email.toLowerCase().includes(q) ||
+        s.access_code.toLowerCase().includes(q) ||
+        s.provider.toLowerCase().includes(q),
+    );
+  }, [subscriptions, subSearch]);
+
+  const pendingYapeCount = useMemo(
+    () => yapeReqs.filter((r) => r.status === 'pending').length,
+    [yapeReqs],
+  );
 
   const handleSignOut = async () => {
     setSigningOut(true);
@@ -113,7 +259,7 @@ export function AccountModal({
     <ModalDialog
       onClose={onClose}
       ariaLabelledBy="account-modal-title"
-      maxWidthCss="32rem"
+      maxWidthCss={profile.isAdmin ? '40rem' : '32rem'}
       borderClass="border border-white/[0.12]"
     >
       {(requestClose) => (
@@ -159,7 +305,28 @@ export function AccountModal({
 
         <div className="flex-1 overflow-auto sb-scroller p-5 space-y-4">
           {/* Plan Status Card */}
-          {subscription ? (
+          {!billingEnabled ? (
+            <div className="rounded-xl bg-emerald-500/[0.08] border border-emerald-500/30 p-4 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-300 uppercase tracking-wide">
+                  <ShieldCheck className="w-4 h-4" aria-hidden="true" />
+                  Acceso total gratuito
+                </span>
+                <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-200 border border-emerald-500/30">
+                  Sin cobros
+                </span>
+              </div>
+              <p className="text-xs text-slate-300 leading-relaxed">
+                Todas las funciones, métricas avanzadas y análisis de props (incluidos 68%+) están desbloqueados gratis para tu cuenta.
+              </p>
+              {subscription && (
+                <div className="text-[11px] text-slate-400 pt-1.5 border-t border-white/[0.08]">
+                  Pase guardado: <span className="font-mono text-slate-200">{subscription.accessCode}</span> · Vence{' '}
+                  {new Date(subscription.expiresAt).toLocaleDateString('es-PE')}
+                </div>
+              )}
+            </div>
+          ) : subscription ? (
             <div className="rounded-xl bg-emerald-500/[0.08] border border-emerald-500/30 p-4 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-300 uppercase tracking-wide">
@@ -217,17 +384,17 @@ export function AccountModal({
             </div>
           )}
 
-          {/* Admin Panel for Yape/Plin Requests */}
+          {/* Admin Panel: Global Billing Toggle + Subscriptions Manager + Yape/Plin Requests */}
           {profile.isAdmin && (
-            <div className="rounded-xl bg-[#0e1117] border border-white/[0.12] p-4 space-y-3">
+            <div className="rounded-xl bg-[#0e1117] border border-white/[0.12] p-4 space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <div className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-200 uppercase tracking-wide">
                   <Sparkles className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
-                  Panel Admin · Pagos Yape / Plin
+                  Panel Admin · Membresías y Cobros
                 </div>
                 <button
                   type="button"
-                  onClick={loadAdminRequests}
+                  onClick={loadAdminData}
                   disabled={loadingAdmin}
                   className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-300 hover:text-white px-2 py-1 rounded-lg bg-white/[0.04] border border-white/[0.1]"
                 >
@@ -236,17 +403,248 @@ export function AccountModal({
                 </button>
               </div>
 
+              {/* Global Switch: Cobrar vs Gratis */}
+              <div
+                className={`rounded-xl border p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 ${
+                  billingEnabled
+                    ? 'bg-amber-500/[0.07] border-amber-500/30'
+                    : 'bg-emerald-500/[0.07] border-emerald-500/30'
+                }`}
+              >
+                <div className="space-y-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-xs font-bold text-white">Estado de la membresía</span>
+                    <span
+                      className={`text-[10px] font-bold px-2 py-0.5 rounded uppercase tracking-wide ${
+                        billingEnabled
+                          ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+                          : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                      }`}
+                    >
+                      {billingEnabled ? 'Cobro activado (Plan Pro)' : 'Desactivada (100% Gratis)'}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-300 leading-relaxed">
+                    {billingEnabled
+                      ? 'Los análisis 68%+ requieren suscripción Pro activa y se muestran los botones de pago.'
+                      : 'Nadie paga: todos los usuarios ven el 100% de los props y funciones sin candados ni botones de cobro.'}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={togglingBilling}
+                  onClick={handleToggleGlobalBilling}
+                  className={`shrink-0 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold transition-colors disabled:opacity-50 whitespace-nowrap ${
+                    billingEnabled
+                      ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'
+                      : 'bg-amber-400 hover:bg-amber-300 text-slate-950'
+                  }`}
+                >
+                  {togglingBilling ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Power className="w-3.5 h-3.5" aria-hidden="true" />
+                  )}
+                  {billingEnabled ? 'Desactivar cobro (Gratis)' : 'Activar cobro (Plan Pro)'}
+                </button>
+              </div>
+
               {adminMsg && (
                 <div
                   role="status"
                   aria-live="polite"
-                  className="rounded-lg bg-emerald-500/10 border border-emerald-500/30 px-3 py-2 text-[11px] text-emerald-200 font-semibold"
+                  className={`rounded-lg border px-3 py-2 text-[11px] font-semibold ${
+                    adminMsg.tone === 'err'
+                      ? 'bg-rose-500/10 border-rose-500/30 text-rose-200'
+                      : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200'
+                  }`}
                 >
-                  {adminMsg}
+                  {adminMsg.text}
                 </div>
               )}
 
-              {loadingAdmin && yapeReqs.length === 0 ? (
+              {/* Admin Sub-tabs */}
+              <div className="flex items-center gap-1.5 border-b border-white/[0.08] pb-2">
+                <button
+                  type="button"
+                  onClick={() => setAdminTab('subscriptions')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                    adminTab === 'subscriptions'
+                      ? 'cv-tab-active'
+                      : 'bg-white/[0.04] text-slate-300 hover:text-white'
+                  }`}
+                >
+                  Suscripciones ({subscriptions.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAdminTab('yape')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors inline-flex items-center gap-1.5 ${
+                    adminTab === 'yape'
+                      ? 'cv-tab-active'
+                      : 'bg-white/[0.04] text-slate-300 hover:text-white'
+                  }`}
+                >
+                  <span>Yape / Plin</span>
+                  {pendingYapeCount > 0 && (
+                    <span className="px-1.5 py-0.2 rounded-full bg-amber-400 text-slate-950 text-[10px] font-extrabold tabular-nums">
+                      {pendingYapeCount}
+                    </span>
+                  )}
+                </button>
+              </div>
+
+              {adminTab === 'subscriptions' ? (
+                <div className="space-y-3">
+                  {/* Quick Manual Grant Form */}
+                  <form
+                    onSubmit={handleGrantSubscription}
+                    className="rounded-lg bg-[#12151c] border border-white/[0.08] p-3 space-y-2"
+                  >
+                    <div className="text-[11px] font-bold text-slate-200 inline-flex items-center gap-1.5">
+                      <UserPlus className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
+                      Activar o regalar membresía manual
+                    </div>
+                    <div className="flex flex-col sm:flex-row gap-2">
+                      <input
+                        type="email"
+                        value={grantEmail}
+                        onChange={(e) => setGrantEmail(e.target.value)}
+                        placeholder="correo@usuario.com"
+                        aria-label="Correo del usuario a activar"
+                        className="flex-1 bg-[#0b0d11] border border-white/[0.12] rounded-lg px-2.5 py-1.5 text-xs text-white placeholder:text-slate-500"
+                      />
+                      <select
+                        value={grantDays}
+                        onChange={(e) => setGrantDays(Number(e.target.value))}
+                        aria-label="Duración en días"
+                        className="bg-[#0b0d11] border border-white/[0.12] rounded-lg px-2.5 py-1.5 text-xs text-slate-200"
+                      >
+                        <option value={7}>7 días</option>
+                        <option value={15}>15 días</option>
+                        <option value={30}>30 días</option>
+                        <option value={90}>90 días</option>
+                        <option value={365}>365 días</option>
+                      </select>
+                      <button
+                        type="submit"
+                        disabled={granting}
+                        className="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs inline-flex items-center justify-center gap-1 disabled:opacity-50 whitespace-nowrap"
+                      >
+                        {granting ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                        ) : (
+                          <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                        )}
+                        Activar PRO
+                      </button>
+                    </div>
+                  </form>
+
+                  {/* Search Subscriptions */}
+                  <div className="relative">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" aria-hidden="true" />
+                    <input
+                      type="search"
+                      value={subSearch}
+                      onChange={(e) => setSubSearch(e.target.value)}
+                      placeholder="Buscar por correo o código CVPRO..."
+                      aria-label="Buscar suscripciones"
+                      className="w-full bg-[#12151c] border border-white/[0.1] rounded-lg pl-8 pr-3 py-1.5 text-xs text-white placeholder:text-slate-500"
+                    />
+                  </div>
+
+                  {loadingAdmin && subscriptions.length === 0 ? (
+                    <div className="py-4 text-center text-xs text-slate-400">Cargando suscripciones...</div>
+                  ) : filteredSubscriptions.length === 0 ? (
+                    <div className="py-4 text-center text-xs text-slate-400">
+                      No hay suscripciones que coincidan con la búsqueda.
+                    </div>
+                  ) : (
+                    <div className="space-y-2 max-h-64 overflow-auto pr-1">
+                      {filteredSubscriptions.map((sub) => {
+                        const expiresMs = new Date(sub.expires_at).getTime();
+                        const isExpired = expiresMs <= Date.now();
+                        const isActiveNow = sub.status === 'active' && !isExpired;
+                        const daysLeft = Math.max(0, Math.ceil((expiresMs - Date.now()) / (24 * 60 * 60 * 1000)));
+                        const busy = managingSubId === sub.id;
+
+                        return (
+                          <div
+                            key={sub.id}
+                            className="rounded-lg bg-[#12151c] border border-white/[0.08] p-2.5 space-y-2 text-xs"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-semibold text-white truncate">{sub.email}</span>
+                              <span
+                                className={`text-[10px] font-bold px-2 py-0.5 rounded uppercase shrink-0 ${
+                                  isActiveNow
+                                    ? 'bg-emerald-500/15 text-emerald-300'
+                                    : sub.status === 'cancelled'
+                                      ? 'bg-rose-500/15 text-rose-300'
+                                      : 'bg-white/[0.08] text-slate-300'
+                                }`}
+                              >
+                                {isActiveNow
+                                  ? `Activa (${daysLeft}d)`
+                                  : sub.status === 'cancelled'
+                                    ? 'Desactivada'
+                                    : 'Vencida'}
+                              </span>
+                            </div>
+
+                            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 tabular-nums">
+                              <span>
+                                <strong className="text-slate-200 font-mono">{sub.access_code}</strong> ·{' '}
+                                <span className="uppercase">{sub.provider}</span>
+                                {sub.test_mode ? ' · TEST' : ''}
+                              </span>
+                              <span>
+                                Vence: {new Date(sub.expires_at).toLocaleDateString('es-PE')}
+                              </span>
+                            </div>
+
+                            <div className="flex items-center gap-2 pt-0.5">
+                              {isActiveNow ? (
+                                <>
+                                  <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() => handleManageSubscription(sub.id, 'extend', sub.email)}
+                                    className="py-1 px-2.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.1] text-slate-200 font-semibold text-[11px] disabled:opacity-50"
+                                  >
+                                    +30 días
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() => handleManageSubscription(sub.id, 'deactivate', sub.email)}
+                                    className="py-1 px-2.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 font-semibold text-[11px] inline-flex items-center gap-1 disabled:opacity-50"
+                                  >
+                                    {busy ? <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" /> : <XCircle className="w-3 h-3" aria-hidden="true" />}
+                                    Desactivar
+                                  </button>
+                                </>
+                              ) : (
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() => handleManageSubscription(sub.id, 'activate', sub.email)}
+                                  className="py-1 px-2.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-[11px] inline-flex items-center gap-1 disabled:opacity-50"
+                                >
+                                  {busy ? <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" /> : <CheckCircle2 className="w-3 h-3" aria-hidden="true" />}
+                                  Activar (30 días)
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              ) : loadingAdmin && yapeReqs.length === 0 ? (
                 <div className="py-4 text-center text-xs text-slate-400">Cargando solicitudes...</div>
               ) : yapeReqs.length === 0 ? (
                 <div className="py-4 text-center text-xs text-slate-400">

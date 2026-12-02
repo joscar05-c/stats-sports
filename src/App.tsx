@@ -24,6 +24,8 @@ import {
 import { fetchUserProfile, type UserProfile } from './services/authService';
 import {
   clearProSubscription,
+  fetchBillingSettings,
+  getStoredBillingEnabled,
   getStoredSubscription,
   syncSubscriptionForUser,
   type ProSubscriptionState,
@@ -108,8 +110,10 @@ export function App() {
   const [authPromptReason, setAuthPromptReason] = useState<string | null>(null);
   const [showAccountModal, setShowAccountModal] = useState(false);
   const [returnToProAfterAuth, setReturnToProAfterAuth] = useState(false);
+  const [billingEnabled, setBillingEnabled] = useState<boolean>(getStoredBillingEnabled);
   const [proSub, setProSub] = useState<ProSubscriptionState | null>(null);
   const [showProModal, setShowProModal] = useState(false);
+  const hasProAccess = !billingEnabled || Boolean(proSub);
 
   // Listen for Supabase Auth session changes (Google OAuth redirect + Email login/signup)
   useEffect(() => {
@@ -157,15 +161,57 @@ export function App() {
     };
   }, []);
 
+  // Sync global billing toggle (free mode vs PRO paywall) in real time
+  useEffect(() => {
+    let active = true;
+    const syncBilling = () => {
+      fetchBillingSettings()
+        .then((res) => {
+          if (!active) return;
+          setBillingEnabled(res.subscriptionsEnabled);
+          if (!res.subscriptionsEnabled) {
+            setShowProModal(false);
+          }
+        })
+        .catch(() => {});
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') syncBilling();
+    };
+
+    syncBilling();
+    window.addEventListener('focus', syncBilling);
+    document.addEventListener('visibilitychange', onVisibility);
+    const interval = window.setInterval(syncBilling, 30_000);
+    const channel = supabase
+      .channel('billing_settings_sync')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'app_settings' },
+        syncBilling,
+      )
+      .subscribe();
+
+    return () => {
+      active = false;
+      window.removeEventListener('focus', syncBilling);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.clearInterval(interval);
+      supabase.removeChannel(channel);
+    };
+  }, []);
+
   // Reopen PRO checkout automatically if the user signed in from the PRO gate
   useEffect(() => {
     if (authUser && returnToProAfterAuth) {
       setShowAuthModal(false);
       setAuthPromptReason(null);
       setReturnToProAfterAuth(false);
-      setShowProModal(true);
+      if (billingEnabled) {
+        setShowProModal(true);
+      }
     }
-  }, [authUser, returnToProAfterAuth]);
+  }, [authUser, returnToProAfterAuth, billingEnabled]);
 
   // Sync account-bound PRO subscription via authenticated RPC + Realtime broadcast
   useEffect(() => {
@@ -572,32 +618,34 @@ export function App() {
               </button>
             )}
 
-            <button
-              type="button"
-              onClick={() => setShowProModal(true)}
-              className={`inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 sm:px-3 py-1.5 rounded-lg border transition-colors whitespace-nowrap ${
-                proSub
-                  ? 'bg-emerald-500/12 text-emerald-300 border-emerald-500/30'
-                  : 'bg-white/[0.06] hover:bg-white/[0.1] text-slate-100 border-white/[0.12]'
-              }`}
-              title={
-                proSub
-                  ? `Plan Pro activo (${proSub.accessCode})`
-                  : 'Información y suscripción al Plan Pro'
-              }
-            >
-              {proSub ? (
-                <>
-                  <ShieldCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span>Pro activo</span>
-                </>
-              ) : (
-                <>
-                  <Sparkles className="w-3.5 h-3.5 text-slate-300 shrink-0" aria-hidden="true" />
-                  <span>Plan Pro</span>
-                </>
-              )}
-            </button>
+            {billingEnabled && (
+              <button
+                type="button"
+                onClick={() => setShowProModal(true)}
+                className={`inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 sm:px-3 py-1.5 rounded-lg border transition-colors whitespace-nowrap ${
+                  proSub
+                    ? 'bg-emerald-500/12 text-emerald-300 border-emerald-500/30'
+                    : 'bg-white/[0.06] hover:bg-white/[0.1] text-slate-100 border-white/[0.12]'
+                }`}
+                title={
+                  proSub
+                    ? `Plan Pro activo (${proSub.accessCode})`
+                    : 'Información y suscripción al Plan Pro'
+                }
+              >
+                {proSub ? (
+                  <>
+                    <ShieldCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>Pro activo</span>
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="w-3.5 h-3.5 text-slate-300 shrink-0" aria-hidden="true" />
+                    <span>Plan Pro</span>
+                  </>
+                )}
+              </button>
+            )}
 
             <button
               onClick={handleManualSync}
@@ -719,7 +767,7 @@ export function App() {
           sport={activeSport}
           syncVersion={syncVersion}
           toggleSignal={sidebarToggleTick}
-          isPro={Boolean(proSub)}
+          isPro={hasProAccess}
           activePropId={activePropView?.prop.id ?? null}
           onSelectProp={(selection) =>
             navigateWithTransition(() => setActivePropView(selection), true)
@@ -869,7 +917,7 @@ export function App() {
               prop={activePropView.prop}
               context={activePropView.context}
               sport={activeSport}
-              isPro={Boolean(proSub)}
+              isPro={hasProAccess}
               onBack={() => setActivePropView(null)}
               onSelectProp={(nextProp) =>
                 setActivePropView((prev) => (prev ? { ...prev, prop: nextProp } : null))
@@ -1004,7 +1052,7 @@ export function App() {
         <GameDetailModal
           game={selectedGame}
           sport={activeSport}
-          isPro={Boolean(proSub)}
+          isPro={hasProAccess}
           onClose={() => setSelectedGame(null)}
           onSelectPlayer={(pid) => setSelectedPlayerId(pid)}
           onOpenProModal={() => setShowProModal(true)}
@@ -1034,7 +1082,7 @@ export function App() {
         <PlayerDetailModal
           playerId={selectedPlayerId}
           sport={activeSport}
-          isPro={Boolean(proSub)}
+          isPro={hasProAccess}
           onClose={() => setSelectedPlayerId(null)}
           onOpenProModal={() => setShowProModal(true)}
           onSelectGame={(game) => {
@@ -1044,7 +1092,7 @@ export function App() {
         />
       )}
 
-      {showProModal && (
+      {billingEnabled && showProModal && (
         <ProUpgradeModal
           user={authUser}
           subscription={proSub}
@@ -1094,10 +1142,12 @@ export function App() {
         <AccountModal
           profile={authUser}
           subscription={proSub}
+          billingEnabled={billingEnabled}
+          onBillingSettingsChanged={(enabled) => setBillingEnabled(enabled)}
           onClose={() => setShowAccountModal(false)}
           onOpenProModal={() => {
             setShowAccountModal(false);
-            setShowProModal(true);
+            if (billingEnabled) setShowProModal(true);
           }}
           onSignedOut={() => {
             setShowAccountModal(false);

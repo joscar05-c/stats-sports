@@ -23,6 +23,21 @@ export interface AdminYapeRequestRow {
   created_at: string;
 }
 
+export interface AdminSubscriptionRow {
+  id: number;
+  user_id: string | null;
+  email: string;
+  access_code: string;
+  provider: 'stripe' | 'lemonsqueezy' | 'mercadopago' | 'yape_plin' | 'admin' | 'demo';
+  amount_usd: number;
+  status: 'active' | 'expired' | 'cancelled';
+  starts_at: string;
+  expires_at: string;
+  test_mode: boolean;
+  payment_reference: string | null;
+  created_at: string;
+}
+
 function userToFallbackProfile(user: User): UserProfile {
   const meta = (user.user_metadata ?? {}) as Record<string, unknown>;
   const fullName =
@@ -241,4 +256,40 @@ export async function adminReviewYapeRequest(
   if (error) throw error;
   const row = Array.isArray(data) ? data[0] : data;
   return row as { request_id: number; status: string; access_code: string | null };
+}
+
+export async function adminListSubscriptions(limit = 100): Promise<AdminSubscriptionRow[]> {
+  const { data, error } = await supabase.rpc('admin_list_subscriptions', {
+    p_limit: limit,
+  });
+  if (error) throw error;
+  return (data ?? []) as AdminSubscriptionRow[];
+}
+
+export async function adminGrantSubscription(
+  email: string,
+  days = 30,
+): Promise<AdminSubscriptionRow> {
+  const { data, error } = await supabase.rpc('admin_grant_subscription', {
+    p_email: email.trim().toLowerCase(),
+    p_days: days,
+  });
+  if (error) throw error;
+  const row = Array.isArray(data) ? data[0] : data;
+  return row as AdminSubscriptionRow;
+}
+
+export async function adminManageSubscription(
+  subscriptionId: number,
+  action: 'activate' | 'deactivate' | 'extend',
+  days = 30,
+): Promise<AdminSubscriptionRow> {
+  const { data, error } = await supabase.rpc('admin_manage_subscription', {
+    p_subscription_id: subscriptionId,
+    p_action: action,
+    p_days: days,
+  });
+  if (error) throw error;
+  const row = Array.isArray(data) ? data[0] : data;
+  return row as AdminSubscriptionRow;
 }

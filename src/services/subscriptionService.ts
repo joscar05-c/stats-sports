@@ -1,6 +1,88 @@
 import { supabase } from '../lib/supabase';
 
-export type PaymentProvider = 'lemonsqueezy' | 'stripe' | 'mercadopago' | 'yape_plin';
+export type PaymentProvider =
+  | 'lemonsqueezy'
+  | 'stripe'
+  | 'mercadopago'
+  | 'yape_plin'
+  | 'admin';
+
+export interface BillingSettings {
+  subscriptionsEnabled: boolean;
+  updatedAt: string | null;
+}
+
+const BILLING_SETTINGS_KEY = 'cv_billing_settings_v1';
+
+export function getStoredBillingEnabled(): boolean {
+  try {
+    const raw = localStorage.getItem(BILLING_SETTINGS_KEY);
+    if (!raw) return false;
+    const parsed = JSON.parse(raw) as { subscriptionsEnabled?: boolean };
+    return Boolean(parsed?.subscriptionsEnabled);
+  } catch {
+    return false;
+  }
+}
+
+function saveStoredBillingEnabled(enabled: boolean): void {
+  try {
+    localStorage.setItem(
+      BILLING_SETTINGS_KEY,
+      JSON.stringify({ subscriptionsEnabled: enabled }),
+    );
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export async function fetchBillingSettings(): Promise<BillingSettings> {
+  try {
+    const { data, error } = await supabase.rpc('get_billing_settings');
+    if (error) {
+      return {
+        subscriptionsEnabled: false,
+        updatedAt: null,
+      };
+    }
+
+    const row = Array.isArray(data)
+      ? (data[0] as { subscriptions_enabled?: boolean; updated_at?: string } | undefined)
+      : (data as { subscriptions_enabled?: boolean; updated_at?: string } | null);
+
+    const enabled = Boolean(row?.subscriptions_enabled);
+    saveStoredBillingEnabled(enabled);
+    return {
+      subscriptionsEnabled: enabled,
+      updatedAt: row?.updated_at ?? null,
+    };
+  } catch {
+    return {
+      subscriptionsEnabled: getStoredBillingEnabled(),
+      updatedAt: null,
+    };
+  }
+}
+
+export async function adminSetSubscriptionsEnabled(enabled: boolean): Promise<BillingSettings> {
+  const { data, error } = await supabase.rpc('admin_set_subscriptions_enabled', {
+    p_enabled: enabled,
+  });
+  if (error) {
+    throw new Error(error.message || 'No se pudo actualizar el modo de membresía.');
+  }
+
+  const row = Array.isArray(data)
+    ? (data[0] as { subscriptions_enabled?: boolean; updated_at?: string } | undefined)
+    : (data as { subscriptions_enabled?: boolean; updated_at?: string } | null);
+
+  const nextEnabled = Boolean(row?.subscriptions_enabled ?? enabled);
+  saveStoredBillingEnabled(nextEnabled);
+  return {
+    subscriptionsEnabled: nextEnabled,
+    updatedAt: row?.updated_at ?? new Date().toISOString(),
+  };
+}
 
 export interface AuthUserRef {
   id: string;
