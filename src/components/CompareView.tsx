@@ -1,15 +1,28 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeftRight, Download, Search, Shield, User } from 'lucide-react';
+import { ArrowLeftRight, Download, Loader2, Search, Shield, User } from 'lucide-react';
 import {
   fetchFootballSeasonAverages,
   fetchFootballTeamSeasonAverages,
   fetchSeasonAverages,
   fetchTeamSeasonAverages,
 } from '../services/basketballApi';
-import { downloadCompareCard } from '../utils/shareCard';
+import { downloadGenericCompareCard } from '../utils/shareCard';
+import {
+  computeFootballPlayerWindowAvg,
+  computeFootballTeamWindowAvg,
+  computeNbaPlayerWindowAvg,
+  computeNbaTeamWindowAvg,
+  fetchComparePlayerLogs,
+  fetchCompareTeamGames,
+  getWindowLabel,
+  PERFORMANCE_WINDOW_OPTIONS,
+  type PerformanceWindow,
+} from '../utils/splits';
 import type {
   FootballPlayerSeasonAverage,
   FootballTeamSeasonAverage,
+  Game,
+  PlayerGameStat,
   PlayerSeasonAverage,
   TeamSeasonAverage,
 } from '../types/database';
@@ -192,6 +205,10 @@ export function CompareView({
   const [teamSearchA, setTeamSearchA] = useState('');
   const [teamSearchB, setTeamSearchB] = useState('');
   const [loading, setLoading] = useState(true);
+  const [windowFilter, setWindowFilter] = useState<PerformanceWindow>('season');
+  const [playerLogsMap, setPlayerLogsMap] = useState<Map<number, PlayerGameStat[]>>(new Map());
+  const [teamGamesList, setTeamGamesList] = useState<Game[]>([]);
+  const [loadingSplits, setLoadingSplits] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -252,15 +269,105 @@ export function CompareView({
     };
   }, [leagueId, seasonId, sport]);
 
-  const playerA = useMemo(() => players.find((p) => p.player_id === idA) ?? null, [players, idA]);
-  const playerB = useMemo(() => players.find((p) => p.player_id === idB) ?? null, [players, idB]);
-  const fbPlayerA = useMemo(() => fbPlayers.find((p) => p.player_id === idA) ?? null, [fbPlayers, idA]);
-  const fbPlayerB = useMemo(() => fbPlayers.find((p) => p.player_id === idB) ?? null, [fbPlayers, idB]);
+  const basePlayerA = useMemo(() => players.find((p) => p.player_id === idA) ?? null, [players, idA]);
+  const basePlayerB = useMemo(() => players.find((p) => p.player_id === idB) ?? null, [players, idB]);
+  const baseFbPlayerA = useMemo(() => fbPlayers.find((p) => p.player_id === idA) ?? null, [fbPlayers, idA]);
+  const baseFbPlayerB = useMemo(() => fbPlayers.find((p) => p.player_id === idB) ?? null, [fbPlayers, idB]);
 
-  const teamA = useMemo(() => teams.find((t) => t.team_id === teamIdA) ?? null, [teams, teamIdA]);
-  const teamB = useMemo(() => teams.find((t) => t.team_id === teamIdB) ?? null, [teams, teamIdB]);
-  const fbTeamA = useMemo(() => fbTeams.find((t) => t.team_id === teamIdA) ?? null, [fbTeams, teamIdA]);
-  const fbTeamB = useMemo(() => fbTeams.find((t) => t.team_id === teamIdB) ?? null, [fbTeams, teamIdB]);
+  const baseTeamA = useMemo(() => teams.find((t) => t.team_id === teamIdA) ?? null, [teams, teamIdA]);
+  const baseTeamB = useMemo(() => teams.find((t) => t.team_id === teamIdB) ?? null, [teams, teamIdB]);
+  const baseFbTeamA = useMemo(() => fbTeams.find((t) => t.team_id === teamIdA) ?? null, [fbTeams, teamIdA]);
+  const baseFbTeamB = useMemo(() => fbTeams.find((t) => t.team_id === teamIdB) ?? null, [fbTeams, teamIdB]);
+
+  // Fetch player logs or team games on demand when a split window (L5 / L10 / Local / Visita) is selected
+  useEffect(() => {
+    if (windowFilter === 'season') {
+      setLoadingSplits(false);
+      return;
+    }
+    let active = true;
+    setLoadingSplits(true);
+
+    if (mode === 'players') {
+      const targetIds = [idA, idB].filter((id): id is number => id != null);
+      fetchComparePlayerLogs(targetIds)
+        .then((map) => {
+          if (active) setPlayerLogsMap(map);
+        })
+        .finally(() => {
+          if (active) setLoadingSplits(false);
+        });
+    } else {
+      const targetIds = [teamIdA, teamIdB].filter((id): id is number => id != null);
+      fetchCompareTeamGames(targetIds)
+        .then((list) => {
+          if (active) setTeamGamesList(list);
+        })
+        .finally(() => {
+          if (active) setLoadingSplits(false);
+        });
+    }
+
+    return () => {
+      active = false;
+    };
+  }, [windowFilter, mode, idA, idB, teamIdA, teamIdB]);
+
+  const playerA = useMemo(
+    () =>
+      basePlayerA
+        ? computeNbaPlayerWindowAvg(basePlayerA, playerLogsMap.get(basePlayerA.player_id) ?? [], windowFilter)
+        : null,
+    [basePlayerA, playerLogsMap, windowFilter],
+  );
+  const playerB = useMemo(
+    () =>
+      basePlayerB
+        ? computeNbaPlayerWindowAvg(basePlayerB, playerLogsMap.get(basePlayerB.player_id) ?? [], windowFilter)
+        : null,
+    [basePlayerB, playerLogsMap, windowFilter],
+  );
+  const fbPlayerA = useMemo(
+    () =>
+      baseFbPlayerA
+        ? computeFootballPlayerWindowAvg(
+            baseFbPlayerA,
+            playerLogsMap.get(baseFbPlayerA.player_id) ?? [],
+            windowFilter,
+          )
+        : null,
+    [baseFbPlayerA, playerLogsMap, windowFilter],
+  );
+  const fbPlayerB = useMemo(
+    () =>
+      baseFbPlayerB
+        ? computeFootballPlayerWindowAvg(
+            baseFbPlayerB,
+            playerLogsMap.get(baseFbPlayerB.player_id) ?? [],
+            windowFilter,
+          )
+        : null,
+    [baseFbPlayerB, playerLogsMap, windowFilter],
+  );
+
+  const teamA = useMemo(
+    () => (baseTeamA ? computeNbaTeamWindowAvg(baseTeamA, teamGamesList, windowFilter) : null),
+    [baseTeamA, teamGamesList, windowFilter],
+  );
+  const teamB = useMemo(
+    () => (baseTeamB ? computeNbaTeamWindowAvg(baseTeamB, teamGamesList, windowFilter) : null),
+    [baseTeamB, teamGamesList, windowFilter],
+  );
+  const fbTeamA = useMemo(
+    () => (baseFbTeamA ? computeFootballTeamWindowAvg(baseFbTeamA, teamGamesList, windowFilter) : null),
+    [baseFbTeamA, teamGamesList, windowFilter],
+  );
+  const fbTeamB = useMemo(
+    () => (baseFbTeamB ? computeFootballTeamWindowAvg(baseFbTeamB, teamGamesList, windowFilter) : null),
+    [baseFbTeamB, teamGamesList, windowFilter],
+  );
+
+  const activeWindowLabel = getWindowLabel(windowFilter);
 
   const filteredA = useMemo(() => {
     const q = searchA.trim().toLowerCase();
@@ -342,32 +449,59 @@ export function CompareView({
 
   return (
     <div className="space-y-4">
-      {/* Mode Switcher */}
-      <div className="inline-flex rounded-lg bg-[#12151c] border border-white/[0.08] p-1">
-        <button
-          type="button"
-          onClick={() => setMode('players')}
-          className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md text-xs font-semibold transition-colors ${
-            mode === 'players'
-              ? 'cv-tab-active'
-              : 'text-slate-400 hover:text-white'
-          }`}
+      {/* Mode Switcher + Performance Window Filter (Temporada / L5 / L10 / Local / Visita) */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
+        <div className="inline-flex rounded-lg bg-[#12151c] border border-white/[0.08] p-1 self-start">
+          <button
+            type="button"
+            onClick={() => setMode('players')}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md text-xs font-semibold transition-colors ${
+              mode === 'players'
+                ? 'cv-tab-active'
+                : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            <User className="w-3.5 h-3.5" aria-hidden="true" />
+            Comparar Jugadores
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode('teams')}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md text-xs font-semibold transition-colors ${
+              mode === 'teams'
+                ? 'cv-tab-active'
+                : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            <Shield className="w-3.5 h-3.5" aria-hidden="true" />
+            Comparar Equipos
+          </button>
+        </div>
+
+        <div
+          role="group"
+          aria-label="Filtrar ventana de rendimiento"
+          className="flex items-center gap-1 overflow-x-auto no-scrollbar pb-0.5 md:pb-0"
         >
-          <User className="w-3.5 h-3.5" aria-hidden="true" />
-          Comparar Jugadores
-        </button>
-        <button
-          type="button"
-          onClick={() => setMode('teams')}
-          className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md text-xs font-semibold transition-colors ${
-            mode === 'teams'
-              ? 'cv-tab-active'
-              : 'text-slate-400 hover:text-white'
-          }`}
-        >
-          <Shield className="w-3.5 h-3.5" aria-hidden="true" />
-          Comparar Equipos
-        </button>
+          {PERFORMANCE_WINDOW_OPTIONS.map((w) => (
+            <button
+              key={w.key}
+              type="button"
+              aria-pressed={windowFilter === w.key}
+              onClick={() => setWindowFilter(w.key)}
+              className={`shrink-0 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap ${
+                windowFilter === w.key
+                  ? 'bg-blue-500/20 text-blue-200 border-blue-400/50'
+                  : 'bg-[#12151c] text-slate-300 border-white/[0.08] hover:text-white'
+              }`}
+            >
+              {w.label}
+            </button>
+          ))}
+          {loadingSplits && (
+            <Loader2 className="w-3.5 h-3.5 text-blue-400 animate-spin ml-1 shrink-0" aria-hidden="true" />
+          )}
+        </div>
       </div>
 
       {mode === 'players' ? (
@@ -450,8 +584,31 @@ export function CompareView({
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                   <div className="flex items-center gap-2 text-xs font-bold text-slate-200 uppercase tracking-wider">
                     <ArrowLeftRight className="w-4 h-4 text-slate-400" aria-hidden="true" />
-                    Radar Comparativo de Jugadores
+                    Radar Comparativo · {activeWindowLabel}
                   </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      downloadGenericCompareCard({
+                        subtitle: `Fútbol · ${activeWindowLabel}`,
+                        nameA: fbPlayerA.full_name,
+                        metaA: `${fbPlayerA.team_abbreviation ?? 'FUT'} · ${fbPlayerA.gp} PJ`,
+                        nameB: fbPlayerB.full_name,
+                        metaB: `${fbPlayerB.team_abbreviation ?? 'FUT'} · ${fbPlayerB.gp} PJ`,
+                        metrics: [
+                          { label: 'Goles', va: Number(fbPlayerA.goals ?? 0), vb: Number(fbPlayerB.goals ?? 0), dec: 0 },
+                          { label: 'Asistencias', va: Number(fbPlayerA.assists ?? 0), vb: Number(fbPlayerB.assists ?? 0), dec: 0 },
+                          { label: 'Remates / PJ', va: Number(fbPlayerA.shots_pg ?? 0), vb: Number(fbPlayerB.shots_pg ?? 0), dec: 2 },
+                          { label: 'Al Arco / PJ', va: Number(fbPlayerA.sot_pg ?? 0), vb: Number(fbPlayerB.sot_pg ?? 0), dec: 2 },
+                          { label: 'Goles / PJ', va: Number(fbPlayerA.goals_pg ?? 0), vb: Number(fbPlayerB.goals_pg ?? 0), dec: 2 },
+                        ],
+                      })
+                    }
+                    className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg cv-btn-primary"
+                  >
+                    <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                    Compartir PNG
+                  </button>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
                   <GenericRadarChart
@@ -581,10 +738,26 @@ export function CompareView({
               <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                 <div className="flex items-center gap-2 text-xs font-bold text-slate-200 uppercase tracking-wider">
                   <ArrowLeftRight className="w-4 h-4 text-slate-400" aria-hidden="true" />
-                  Radar Comparativo de Jugadores
+                  Radar Comparativo · {activeWindowLabel}
                 </div>
                 <button
-                  onClick={() => downloadCompareCard(playerA, playerB)}
+                  type="button"
+                  onClick={() =>
+                    downloadGenericCompareCard({
+                      subtitle: `NBA · ${activeWindowLabel}`,
+                      nameA: playerA.full_name,
+                      metaA: `${playerA.team_abbreviation ?? 'NBA'} · ${playerA.gp} PJ`,
+                      nameB: playerB.full_name,
+                      metaB: `${playerB.team_abbreviation ?? 'NBA'} · ${playerB.gp} PJ`,
+                      metrics: [
+                        { label: 'Puntos / PJ', va: Number(playerA.ppg ?? 0), vb: Number(playerB.ppg ?? 0) },
+                        { label: 'Rebotes / PJ', va: Number(playerA.rpg ?? 0), vb: Number(playerB.rpg ?? 0) },
+                        { label: 'Asistencias / PJ', va: Number(playerA.apg ?? 0), vb: Number(playerB.apg ?? 0) },
+                        { label: 'Tiros de Campo %', va: Number(playerA.fg_pct ?? 0), vb: Number(playerB.fg_pct ?? 0), suffix: '%' },
+                        { label: 'True Shooting %', va: Number(playerA.ts_pct ?? 0), vb: Number(playerB.ts_pct ?? 0), suffix: '%' },
+                      ],
+                    })
+                  }
                   className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg cv-btn-primary"
                 >
                   <Download className="w-3.5 h-3.5" aria-hidden="true" />
@@ -733,15 +906,38 @@ export function CompareView({
                   <ArrowLeftRight className="w-4 h-4 text-slate-400" aria-hidden="true" />
                   Radar y Comparativa ({fbTeamA.team_abbreviation} vs {fbTeamB.team_abbreviation})
                 </div>
-                <div className="flex items-center gap-4 text-xs font-semibold">
+                <div className="flex items-center gap-3 text-xs font-semibold">
                   <span className="inline-flex items-center gap-1.5 text-blue-400">
                     <span className="w-2.5 h-2.5 rounded-full bg-blue-500" />
-                    {fbTeamA.team_short_name}
+                    {fbTeamA.team_short_name} ({fbTeamA.played} PJ)
                   </span>
                   <span className="inline-flex items-center gap-1.5 text-slate-300">
                     <span className="w-2.5 h-2.5 rounded-full bg-slate-300" />
-                    {fbTeamB.team_short_name}
+                    {fbTeamB.team_short_name} ({fbTeamB.played} PJ)
                   </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      downloadGenericCompareCard({
+                        subtitle: `Clubes · ${activeWindowLabel}`,
+                        nameA: fbTeamA.team_short_name,
+                        metaA: `${fbTeamA.points} PTS · ${fbTeamA.played} PJ`,
+                        nameB: fbTeamB.team_short_name,
+                        metaB: `${fbTeamB.points} PTS · ${fbTeamB.played} PJ`,
+                        metrics: [
+                          { label: 'Goles Favor / PJ', va: Number(fbTeamA.gf_pg ?? 0), vb: Number(fbTeamB.gf_pg ?? 0), dec: 2 },
+                          { label: 'Goles Contra / PJ', va: Number(fbTeamA.ga_pg ?? 0), vb: Number(fbTeamB.ga_pg ?? 0), dec: 2, lowerIsBetter: true },
+                          { label: 'Posesión %', va: Number(fbTeamA.possession_avg ?? 0), vb: Number(fbTeamB.possession_avg ?? 0), suffix: '%' },
+                          { label: 'Remates / PJ', va: Number(fbTeamA.shots_pg ?? 0), vb: Number(fbTeamB.shots_pg ?? 0) },
+                          { label: 'Córners / PJ', va: Number(fbTeamA.corners_pg ?? 0), vb: Number(fbTeamB.corners_pg ?? 0) },
+                        ],
+                      })
+                    }
+                    className="inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-lg cv-btn-primary"
+                  >
+                    <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                    PNG
+                  </button>
                 </div>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
@@ -901,15 +1097,38 @@ export function CompareView({
                 <ArrowLeftRight className="w-4 h-4 text-slate-400" aria-hidden="true" />
                 Radar y Comparativa Colectiva ({teamA.team_abbreviation} vs {teamB.team_abbreviation})
               </div>
-              <div className="flex items-center gap-4 text-xs font-semibold">
+              <div className="flex items-center gap-3 text-xs font-semibold">
                 <span className="inline-flex items-center gap-1.5 text-blue-400">
                   <span className="w-2.5 h-2.5 rounded-full bg-blue-500" />
-                  {teamA.team_short_name}
+                  {teamA.team_short_name} ({teamA.gp} PJ)
                 </span>
                 <span className="inline-flex items-center gap-1.5 text-slate-300">
                   <span className="w-2.5 h-2.5 rounded-full bg-slate-300" />
-                  {teamB.team_short_name}
+                  {teamB.team_short_name} ({teamB.gp} PJ)
                 </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    downloadGenericCompareCard({
+                      subtitle: `Equipos NBA · ${activeWindowLabel}`,
+                      nameA: teamA.team_short_name,
+                      metaA: `${teamA.wins}-${teamA.losses} · ${teamA.gp} PJ`,
+                      nameB: teamB.team_short_name,
+                      metaB: `${teamB.wins}-${teamB.losses} · ${teamB.gp} PJ`,
+                      metrics: [
+                        { label: '% Victorias', va: Number(teamA.win_pct ?? 0) * 100, vb: Number(teamB.win_pct ?? 0) * 100, suffix: '%' },
+                        { label: 'Puntos Favor (PPG)', va: Number(teamA.ppg ?? 0), vb: Number(teamB.ppg ?? 0) },
+                        { label: 'Puntos Contra (OPPG)', va: Number(teamA.oppg ?? 0), vb: Number(teamB.oppg ?? 0), lowerIsBetter: true },
+                        { label: 'Rebotes / PJ', va: Number(teamA.rpg ?? 0), vb: Number(teamB.rpg ?? 0) },
+                        { label: 'Asistencias / PJ', va: Number(teamA.apg ?? 0), vb: Number(teamB.apg ?? 0) },
+                      ],
+                    })
+                  }
+                  className="inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-lg cv-btn-primary"
+                >
+                  <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                  PNG
+                </button>
               </div>
             </div>
 

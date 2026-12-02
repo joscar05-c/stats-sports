@@ -13,7 +13,15 @@ import {
   Star,
 } from 'lucide-react';
 import { fetchGameById, fetchPlayerProfileAndLogs } from '../services/basketballApi';
-import { downloadPlayerStatCard } from '../utils/shareCard';
+import {
+  downloadFootballPlayerStatCard,
+  downloadPlayerStatCard,
+} from '../utils/shareCard';
+import {
+  filterPlayerLogsByWindow,
+  PERFORMANCE_WINDOW_OPTIONS,
+  type PerformanceWindow,
+} from '../utils/splits';
 import {
   buildSinglePlayerPropsRecommendations,
   computePropOddsFromConfidence,
@@ -77,6 +85,7 @@ export function PlayerDetailModal({
   const [targetSide, setTargetSide] = useState<'OVER' | 'UNDER'>('OVER');
   const [selectedBarIdx, setSelectedBarIdx] = useState<number | null>(null);
   const [propsOrder, setPropsOrder] = useState<'asc' | 'desc'>('desc');
+  const [splitWindow, setSplitWindow] = useState<PerformanceWindow>('season');
 
   const playerProps = useMemo(() => {
     if (sport === 'football') {
@@ -150,7 +159,10 @@ export function PlayerDetailModal({
     setSelectedBarIdx(null);
   }, [playerId, defaultLineForMetric]);
 
-  const chartLogs = useMemo(() => logs.toReversed(), [logs]);
+  const chartLogs = useMemo(
+    () => filterPlayerLogsByWindow(logs, splitWindow).toReversed(),
+    [logs, splitWindow],
+  );
 
   const chartStats = useMemo(() => {
     if (chartLogs.length === 0) {
@@ -287,7 +299,26 @@ export function PlayerDetailModal({
                 </div>
               </div>
 
-              {average && (
+              {sport === 'football' && fbAverage ? (
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-3 text-xs text-slate-300 tabular-nums">
+                    <span>
+                      Partidos: <strong className="text-white">{fbAverage.gp}</strong> ({fbAverage.starts} tit.)
+                    </span>
+                    <span>
+                      G+A: <strong className="text-white">{fbAverage.goals + fbAverage.assists}</strong>
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => downloadFootballPlayerStatCard(fbAverage)}
+                    className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg cv-btn-primary"
+                  >
+                    <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                    Tarjeta PNG
+                  </button>
+                </div>
+              ) : average ? (
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-3 text-xs text-slate-300">
                     <span className="inline-flex items-center gap-1">
@@ -302,6 +333,7 @@ export function PlayerDetailModal({
                     )}
                   </div>
                   <button
+                    type="button"
                     onClick={() => downloadPlayerStatCard(average)}
                     className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg cv-btn-primary"
                   >
@@ -309,7 +341,7 @@ export function PlayerDetailModal({
                     Tarjeta PNG
                   </button>
                 </div>
-              )}
+              ) : null}
             </div>
 
             {/* Body */}
@@ -553,13 +585,44 @@ export function PlayerDetailModal({
               )}
 
               {/* Interactive Trend Chart + Sportsbook Prop Line Hit Rate */}
-              {chartLogs.length > 0 && (
+              {logs.length > 0 && (
                 <div className="rounded-xl bg-[#0e1117] border border-white/[0.08] p-3.5 space-y-3">
+                  {/* Split Window Filter (Temp / L5 / L10 / Local / Visita) */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/[0.06]">
+                    <span className="text-[11px] font-semibold text-slate-400">
+                      Filtro de tendencia ({chartLogs.length} PJ)
+                    </span>
+                    <div
+                      role="group"
+                      aria-label="Filtrar partidos del jugador"
+                      className="flex items-center gap-1 overflow-x-auto no-scrollbar"
+                    >
+                      {PERFORMANCE_WINDOW_OPTIONS.map((w) => (
+                        <button
+                          key={w.key}
+                          type="button"
+                          aria-pressed={splitWindow === w.key}
+                          onClick={() => {
+                            setSplitWindow(w.key);
+                            setSelectedBarIdx(null);
+                          }}
+                          className={`px-2 py-0.5 rounded-md text-[11px] font-semibold border transition-colors whitespace-nowrap ${
+                            splitWindow === w.key
+                              ? 'bg-blue-500/20 text-blue-200 border-blue-400/50'
+                              : 'bg-[#12151c] text-slate-400 border-white/[0.08] hover:text-white'
+                          }`}
+                        >
+                          {w.shortLabel}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
                   {/* Title + Metric Selector */}
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-200 uppercase tracking-wider">
                       <TrendingUp className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
-                      {sport === 'football' ? fbMetricCfg.label : metricCfg.label} · Últimos{' '}
+                      {sport === 'football' ? fbMetricCfg.label : metricCfg.label} ·{' '}
                       {chartLogs.length} PJ
                     </span>
 

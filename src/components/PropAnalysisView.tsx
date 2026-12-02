@@ -6,6 +6,7 @@ import {
   Check,
   CheckCircle2,
   Clock,
+  Download,
   ExternalLink,
   Lock,
   MapPin,
@@ -54,6 +55,7 @@ import {
   getFootballPlayerStatValue,
 } from '../utils/footballProps';
 import { isNativeAndroid } from '../utils/platform';
+import { downloadPickShareCard } from '../utils/shareCard';
 import type {
   FootballPlayerSeasonAverage,
   FootballTeamMatchStats,
@@ -1355,6 +1357,38 @@ export function PropAnalysisView({
                 aria-hidden="true"
               />
               <span>{isSavedPick ? 'Guardado' : 'Guardar'}</span>
+            </button>
+          )}
+          {!isLocked && (
+            <button
+              type="button"
+              onClick={() =>
+                downloadPickShareCard({
+                  sport,
+                  leagueName: sport === 'football' ? 'Fútbol' : 'NBA',
+                  matchup:
+                    sport === 'football'
+                      ? `${liveGame.home_team.short_name} vs ${liveGame.away_team.short_name}`
+                      : `${liveGame.away_team.abbreviation} @ ${liveGame.home_team.abbreviation}`,
+                  subjectName: prop.subjectName,
+                  marketLabel: prop.marketLabel,
+                  pickLabel: analysis.isCustomSimulation
+                    ? prop.pick === 'SPREAD'
+                      ? `${prop.teamAbbr} ${customLine > 0 ? `+${customLine.toFixed(1)}` : customLine.toFixed(1)}`
+                      : prop.pick === 'ML' || prop.pick === 'DC'
+                        ? prop.pickLabel
+                        : `${analysis.effectivePick} ${customLine.toFixed(1)}`
+                    : prop.pickLabel,
+                  confidence: analysis.dynamicConf,
+                  multiplier: analysis.dynamicOdds.decimal,
+                  statSummary: prop.statSummary,
+                })
+              }
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#12151c] border border-white/[0.1] hover:border-white/[0.22] text-xs font-semibold text-slate-200 transition-colors"
+              title="Descargar tarjeta de este Pick en PNG"
+            >
+              <Download className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
+              <span className="hidden sm:inline">PNG</span>
             </button>
           )}
           {!isLocked && onToggleSlipLeg && (

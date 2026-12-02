@@ -4,6 +4,7 @@ import {
   Bookmark,
   Check,
   CheckCircle2,
+  Download,
   ExternalLink,
   Flame,
   Lock,
@@ -28,6 +29,7 @@ import {
   type RadarSportFilter,
 } from '../services/radarService';
 import { buildParlayLegKey } from '../services/parlayService';
+import { downloadPickShareCard, downloadStreakShareCard } from '../utils/shareCard';
 import { isHighProbabilityProp, PRO_CONFIDENCE_THRESHOLD, type PropRecommendation } from '../utils/betting';
 import type { Game, League, Team } from '../types/database';
 import type { SelectedPropPayload } from './PropsSidebar';
@@ -650,6 +652,27 @@ export function RadarView({
 
                         {!locked && (
                           <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                downloadPickShareCard({
+                                  sport,
+                                  leagueName: league.short_name,
+                                  matchup,
+                                  subjectName: prop.subjectName,
+                                  marketLabel: prop.marketLabel,
+                                  pickLabel: prop.pickLabel,
+                                  confidence: prop.confidence,
+                                  multiplier: prop.estimatedMultiplier,
+                                  statSummary: prop.statSummary,
+                                })
+                              }
+                              className="inline-flex items-center justify-center p-1.5 rounded-lg border bg-white/[0.05] text-slate-300 border-white/[0.1] hover:text-white hover:bg-white/[0.12] transition-colors"
+                              aria-label={`Descargar PNG del pick ${prop.subjectName}`}
+                              title="Descargar Pick en PNG"
+                            >
+                              <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                            </button>
                             {onToggleSavePick && (() => {
                               const saved = Boolean(savedPickKeys?.has(buildParlayLegKey(game.id, prop.id)));
                               return (
@@ -752,17 +775,19 @@ export function RadarView({
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
                 {filteredStreaks.map((s) => (
-                  <button
+                  <div
                     key={s.streakId}
-                    type="button"
-                    onClick={() =>
-                      s.scope === 'player'
-                        ? onSelectPlayer(s.entityId, s.sport)
-                        : void handleOpenTeamStreak(s)
-                    }
-                    className="sb-card rounded-xl p-3.5 text-left border border-white/[0.08] hover:border-white/[0.2] transition-colors space-y-2.5 flex flex-col justify-between"
+                    className="sb-card rounded-xl border border-white/[0.08] hover:border-white/[0.2] transition-colors flex flex-col justify-between overflow-hidden"
                   >
-                    <div className="space-y-2.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        s.scope === 'player'
+                          ? onSelectPlayer(s.entityId, s.sport)
+                          : void handleOpenTeamStreak(s)
+                      }
+                      className="p-3.5 pb-2.5 text-left space-y-2.5 w-full"
+                    >
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex items-center gap-2.5 min-w-0">
                           {s.scope === 'player' ? (
@@ -816,10 +841,10 @@ export function RadarView({
                           </span>
                         )}
                       </div>
-                    </div>
+                    </button>
 
-                    {/* Last Games Numeric Strip */}
-                    <div className="pt-2 border-t border-white/[0.06] flex items-center justify-between gap-2 text-[11px] tabular-nums">
+                    {/* Last Games Numeric Strip + Share PNG */}
+                    <div className="px-3.5 pb-3 pt-2 border-t border-white/[0.06] flex items-center justify-between gap-2 text-[11px] tabular-nums">
                       <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
                         {s.recentValues.slice(0, 6).map((v, idx) => (
                           <span
@@ -830,11 +855,35 @@ export function RadarView({
                           </span>
                         ))}
                       </div>
-                      <span className="text-slate-400 shrink-0">
-                        Prom. <strong className="text-white">{s.avgValue.toFixed(1)}</strong>
-                      </span>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="text-slate-400">
+                          Prom. <strong className="text-white">{s.avgValue.toFixed(1)}</strong>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            downloadStreakShareCard({
+                              entityName: s.entityName,
+                              teamAbbr: s.teamAbbr,
+                              leagueName: s.leagueName,
+                              metricLabel: s.metricLabel,
+                              hits: s.hits,
+                              total: s.total,
+                              hitRatePct: s.hitRatePct,
+                              consecutiveHits: s.consecutiveHits,
+                              avgValue: s.avgValue,
+                              recentValues: s.recentValues,
+                            })
+                          }
+                          className="p-1 rounded-md bg-white/[0.05] hover:bg-white/[0.12] border border-white/[0.1] text-slate-300 hover:text-white"
+                          aria-label={`Descargar PNG de racha de ${s.entityName}`}
+                          title="Compartir racha en PNG"
+                        >
+                          <Download className="w-3 h-3" aria-hidden="true" />
+                        </button>
+                      </div>
                     </div>
-                  </button>
+                  </div>
                 ))}
               </div>
             )}

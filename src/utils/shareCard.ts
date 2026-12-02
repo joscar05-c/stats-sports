@@ -1,4 +1,4 @@
-import type { PlayerSeasonAverage } from '../types/database';
+import type { FootballPlayerSeasonAverage, PlayerSeasonAverage } from '../types/database';
 import {
   formatMoney,
   getLegMultiplier,
@@ -367,6 +367,373 @@ export function downloadParlayTicketCard(params: {
   const link = document.createElement('a');
   const slug = params.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 32) || 'boleto';
   link.download = `courtvision-${slug}.png`;
+  link.href = canvas.toDataURL('image/png');
+  link.click();
+}
+
+export function downloadGenericCompareCard(params: {
+  subtitle: string;
+  nameA: string;
+  metaA: string;
+  nameB: string;
+  metaB: string;
+  metrics: Array<{ label: string; va: number; vb: number; suffix?: string; dec?: number; lowerIsBetter?: boolean }>;
+}) {
+  const rows = params.metrics.slice(0, 6);
+  const width = 960;
+  const height = 225 + rows.length * 64 + 65;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  const bg = ctx.createLinearGradient(0, 0, width, height);
+  bg.addColorStop(0, '#090d16');
+  bg.addColorStop(1, '#111827');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, width, height);
+
+  ctx.fillStyle = '#38bdf8';
+  ctx.fillRect(0, 0, width, 4);
+
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '700 15px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(`COURTVISION · ${params.subtitle.toUpperCase()}`, width / 2, 44);
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#60a5fa';
+  ctx.font = '800 30px system-ui, sans-serif';
+  ctx.fillText(params.nameA.slice(0, 24), 48, 102);
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '600 16px system-ui, sans-serif';
+  ctx.fillText(params.metaA, 48, 128);
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#34d399';
+  ctx.font = '800 30px system-ui, sans-serif';
+  ctx.fillText(params.nameB.slice(0, 24), width - 48, 102);
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '600 16px system-ui, sans-serif';
+  ctx.fillText(params.metaB, width - 48, 128);
+
+  rows.forEach((m, idx) => {
+    const y = 186 + idx * 64;
+    const dec = m.dec ?? 1;
+    const s = m.suffix ?? '';
+    const aWins = m.lowerIsBetter ? m.va <= m.vb : m.va >= m.vb;
+    const bWins = m.lowerIsBetter ? m.vb <= m.va : m.vb >= m.va;
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = aWins ? '#60a5fa' : '#cbd5e1';
+    ctx.font = '800 26px system-ui, sans-serif';
+    ctx.fillText(`${m.va.toFixed(dec)}${s}`, 48, y);
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '700 15px system-ui, sans-serif';
+    ctx.fillText(m.label.toUpperCase(), width / 2, y - 4);
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = bWins ? '#34d399' : '#cbd5e1';
+    ctx.font = '800 26px system-ui, sans-serif';
+    ctx.fillText(`${m.vb.toFixed(dec)}${s}`, width - 48, y);
+
+    ctx.fillStyle = 'rgba(255,255,255,0.06)';
+    ctx.fillRect(48, y + 18, width - 96, 1);
+  });
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#64748b';
+  ctx.font = '600 14px system-ui, sans-serif';
+  ctx.fillText('CourtVision Stats — 100% Gratis · Web & Android', width / 2, height - 24);
+
+  const link = document.createElement('a');
+  const slug = `${params.nameA}-vs-${params.nameB}`.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 42);
+  link.download = `comparativa-${slug}.png`;
+  link.href = canvas.toDataURL('image/png');
+  link.click();
+}
+
+export function downloadFootballPlayerStatCard(avg: FootballPlayerSeasonAverage) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 900;
+  canvas.height = 500;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  const bg = ctx.createLinearGradient(0, 0, 900, 500);
+  bg.addColorStop(0, '#090d16');
+  bg.addColorStop(1, '#101b24');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 900, 500);
+
+  ctx.fillStyle = '#34d399';
+  ctx.fillRect(0, 0, 900, 4);
+
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '700 16px system-ui, sans-serif';
+  ctx.fillText('COURTVISION FÚTBOL · FICHA DE TEMPORADA', 48, 52);
+
+  ctx.fillStyle = '#10b981';
+  roundRect(ctx, 48, 80, 90, 34, 9);
+  ctx.fill();
+  ctx.fillStyle = '#052e16';
+  ctx.font = '800 16px system-ui, sans-serif';
+  ctx.fillText(avg.team_abbreviation ?? 'FUT', 68, 103);
+
+  ctx.fillStyle = '#cbd5e1';
+  ctx.font = '600 18px system-ui, sans-serif';
+  ctx.fillText(
+    `#${avg.jersey_number ?? '-'} · ${avg.position ?? 'JUG'} · ${avg.gp} PJ (${avg.starts} TIT)`,
+    154,
+    103,
+  );
+
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '800 44px system-ui, sans-serif';
+  ctx.fillText(avg.full_name, 48, 168);
+
+  const boxes = [
+    { label: 'GOLES', val: String(avg.goals) },
+    { label: 'ASISTENCIAS', val: String(avg.assists) },
+    { label: 'REMATES / PJ', val: Number(avg.shots_pg ?? 0).toFixed(1) },
+    { label: 'AL ARCO / PJ', val: Number(avg.sot_pg ?? 0).toFixed(1) },
+  ];
+
+  boxes.forEach((st, idx) => {
+    const x = 48 + idx * 204;
+    const y = 212;
+    ctx.fillStyle = 'rgba(255,255,255,0.05)';
+    roundRect(ctx, x, y, 188, 132, 16);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.1)';
+    ctx.stroke();
+
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '700 14px system-ui, sans-serif';
+    ctx.fillText(st.label, x + 20, y + 36);
+
+    ctx.fillStyle = idx === 0 ? '#34d399' : '#f8fafc';
+    ctx.font = '800 42px system-ui, sans-serif';
+    ctx.fillText(st.val, x + 20, y + 98);
+  });
+
+  ctx.fillStyle = '#cbd5e1';
+  ctx.font = '600 18px system-ui, sans-serif';
+  ctx.fillText(
+    `G+A: ${avg.goals + avg.assists}   ·   Remates: ${avg.shots} (${avg.shots_on_target} arco)   ·   Amarillas: ${avg.yellow_cards}   ·   Atajadas: ${avg.saves}`,
+    48,
+    400,
+  );
+
+  ctx.fillStyle = '#64748b';
+  ctx.font = '600 15px system-ui, sans-serif';
+  ctx.fillText('CourtVision Stats — 100% Gratis · Web & Android', 48, 460);
+
+  const link = document.createElement('a');
+  link.download = `${avg.full_name.toLowerCase().replace(/\s+/g, '-')}-futbol.png`;
+  link.href = canvas.toDataURL('image/png');
+  link.click();
+}
+
+export function downloadPickShareCard(params: {
+  sport: 'basketball' | 'football';
+  leagueName: string;
+  matchup: string;
+  subjectName: string;
+  marketLabel: string;
+  pickLabel: string;
+  confidence: number;
+  multiplier: number;
+  statSummary: string;
+}) {
+  const width = 900;
+  const height = 470;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  const bg = ctx.createLinearGradient(0, 0, width, height);
+  bg.addColorStop(0, '#090d16');
+  bg.addColorStop(1, '#121a2a');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, width, height);
+
+  ctx.fillStyle = '#38bdf8';
+  ctx.fillRect(0, 0, width, 4);
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#38bdf8';
+  ctx.font = '800 15px system-ui, sans-serif';
+  ctx.fillText(
+    `COURTVISION · PICK DESTACADO · ${params.leagueName.toUpperCase()}`,
+    48,
+    50,
+  );
+
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '600 18px system-ui, sans-serif';
+  ctx.fillText(`${params.matchup} · ${params.marketLabel}`, 48, 86);
+
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '800 44px system-ui, sans-serif';
+  ctx.fillText(params.subjectName.slice(0, 30), 48, 150);
+
+  // Pick Hero Pill
+  ctx.fillStyle = 'rgba(16,185,129,0.16)';
+  roundRect(ctx, 48, 180, 440, 74, 14);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(52,211,153,0.45)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.fillStyle = '#34d399';
+  ctx.font = '800 32px system-ui, sans-serif';
+  ctx.fillText(params.pickLabel.slice(0, 26), 72, 228);
+
+  // Confidence & Odds Boxes
+  const kpis = [
+    { label: 'CONFIANZA', value: `${params.confidence}%`, color: '#38bdf8' },
+    { label: 'CUOTA EST.', value: `${params.multiplier.toFixed(2)}x`, color: '#f8fafc' },
+  ];
+  kpis.forEach((k, i) => {
+    const x = 516 + i * 176;
+    ctx.fillStyle = 'rgba(255,255,255,0.05)';
+    roundRect(ctx, x, 180, 160, 74, 14);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+    ctx.stroke();
+
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '700 12px system-ui, sans-serif';
+    ctx.fillText(k.label, x + 18, 206);
+    ctx.fillStyle = k.color;
+    ctx.font = '800 28px system-ui, sans-serif';
+    ctx.fillText(k.value, x + 18, 240);
+  });
+
+  // Stat Summary Box
+  ctx.fillStyle = 'rgba(255,255,255,0.035)';
+  roundRect(ctx, 48, 284, width - 96, 102, 14);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+  ctx.stroke();
+
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '700 13px system-ui, sans-serif';
+  ctx.fillText('RESPALDO ESTADÍSTICO', 70, 314);
+  ctx.fillStyle = '#e2e8f0';
+  ctx.font = '600 19px system-ui, sans-serif';
+  const summary = params.statSummary.length > 74 ? `${params.statSummary.slice(0, 73)}…` : params.statSummary;
+  ctx.fillText(summary, 70, 352);
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#64748b';
+  ctx.font = '600 15px system-ui, sans-serif';
+  ctx.fillText('CourtVision Stats · Análisis deportivo gratuito (Web & Android)', width / 2, 434);
+
+  const link = document.createElement('a');
+  const slug = `${params.subjectName}-${params.pickLabel}`.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 42);
+  link.download = `courtvision-pick-${slug}.png`;
+  link.href = canvas.toDataURL('image/png');
+  link.click();
+}
+
+export function downloadStreakShareCard(params: {
+  entityName: string;
+  teamAbbr: string;
+  leagueName: string;
+  metricLabel: string;
+  hits: number;
+  total: number;
+  hitRatePct: number;
+  consecutiveHits: number;
+  avgValue: number;
+  recentValues: number[];
+}) {
+  const width = 900;
+  const height = 450;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  const bg = ctx.createLinearGradient(0, 0, width, height);
+  bg.addColorStop(0, '#090d16');
+  bg.addColorStop(1, '#1c1512');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, width, height);
+
+  ctx.fillStyle = '#f59e0b';
+  ctx.fillRect(0, 0, width, 4);
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#fbbf24';
+  ctx.font = '800 15px system-ui, sans-serif';
+  ctx.fillText(`COURTVISION · RACHA CALIENTE · ${params.leagueName.toUpperCase()}`, 48, 50);
+
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '800 44px system-ui, sans-serif';
+  ctx.fillText(`${params.entityName.slice(0, 26)} (${params.teamAbbr})`, 48, 114);
+
+  ctx.fillStyle = '#fcd34d';
+  ctx.font = '800 28px system-ui, sans-serif';
+  ctx.fillText(`🔥 ${params.metricLabel}`, 48, 162);
+
+  // KPI strip
+  const kpis = [
+    { label: 'EFECTIVIDAD', value: `${params.hits}/${params.total} (${params.hitRatePct.toFixed(0)}%)`, color: '#34d399' },
+    { label: 'SEGUIDOS', value: `${params.consecutiveHits} PJ`, color: '#fbbf24' },
+    { label: 'PROMEDIO', value: params.avgValue.toFixed(1), color: '#f8fafc' },
+  ];
+  kpis.forEach((k, i) => {
+    const x = 48 + i * 276;
+    ctx.fillStyle = 'rgba(255,255,255,0.05)';
+    roundRect(ctx, x, 192, 256, 86, 14);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.1)';
+    ctx.stroke();
+
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '700 13px system-ui, sans-serif';
+    ctx.fillText(k.label, x + 20, 220);
+    ctx.fillStyle = k.color;
+    ctx.font = '800 30px system-ui, sans-serif';
+    ctx.fillText(k.value, x + 20, 260);
+  });
+
+  // Recent values pills
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '700 14px system-ui, sans-serif';
+  ctx.fillText('ÚLTIMOS PARTIDOS (MÁS RECIENTE A LA IZQUIERDA):', 48, 320);
+
+  params.recentValues.slice(0, 7).forEach((v, idx) => {
+    const x = 48 + idx * 96;
+    ctx.fillStyle = 'rgba(245,158,11,0.14)';
+    roundRect(ctx, x, 336, 82, 48, 10);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(251,191,36,0.35)';
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '800 22px system-ui, sans-serif';
+    ctx.fillText(Number.isInteger(v) ? String(v) : v.toFixed(1), x + 41, 368);
+  });
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#64748b';
+  ctx.font = '600 15px system-ui, sans-serif';
+  ctx.fillText('CourtVision Stats · Rachas verificadas en tiempo real', width / 2, 422);
+
+  const link = document.createElement('a');
+  const slug = `${params.entityName}-${params.metricLabel}`.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 42);
+  link.download = `courtvision-racha-${slug}.png`;
   link.href = canvas.toDataURL('image/png');
   link.click();
 }
