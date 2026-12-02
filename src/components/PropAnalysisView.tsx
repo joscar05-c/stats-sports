@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
+  Bookmark,
   Calculator,
   Check,
   CheckCircle2,
@@ -73,7 +74,9 @@ interface PropAnalysisViewProps {
   sport?: 'basketball' | 'football';
   isPro: boolean;
   isInSlip?: boolean;
+  isSavedPick?: boolean;
   onToggleSlipLeg?: (game: Game, prop: PropRecommendation) => void;
+  onToggleSavePick?: (game: Game, prop: PropRecommendation) => void;
   onBack: () => void;
   onSelectProp: (prop: PropRecommendation) => void;
   onOpenGameModal: (game: Game) => void;
@@ -98,7 +101,9 @@ export function PropAnalysisView({
   sport = 'basketball',
   isPro,
   isInSlip = false,
+  isSavedPick = false,
   onToggleSlipLeg,
+  onToggleSavePick,
   onBack,
   onSelectProp,
   onOpenGameModal,
@@ -1333,6 +1338,25 @@ export function PropAnalysisView({
         </button>
 
         <div className="flex flex-wrap items-center gap-2">
+          {!isLocked && onToggleSavePick && (
+            <button
+              type="button"
+              aria-pressed={isSavedPick}
+              onClick={() => onToggleSavePick(liveGame, prop)}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-colors ${
+                isSavedPick
+                  ? 'bg-amber-500/18 border-amber-400/45 text-amber-200 hover:bg-amber-500/28'
+                  : 'bg-[#12151c] border-white/[0.1] text-slate-200 hover:border-white/[0.22]'
+              }`}
+              title={isSavedPick ? 'Quitar de Mi Lista' : 'Guardar pick en Mi Lista'}
+            >
+              <Bookmark
+                className={`w-3.5 h-3.5 ${isSavedPick ? 'fill-amber-300 text-amber-300' : ''}`}
+                aria-hidden="true"
+              />
+              <span>{isSavedPick ? 'Guardado' : 'Guardar'}</span>
+            </button>
+          )}
           {!isLocked && onToggleSlipLeg && (
             <button
               type="button"

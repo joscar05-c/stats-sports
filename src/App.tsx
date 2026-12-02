@@ -14,6 +14,7 @@ import {
   Search,
   ShieldCheck,
   Sparkles,
+  Star,
   Trophy,
   WifiOff,
 } from 'lucide-react';
@@ -49,6 +50,24 @@ import { GameDetailModal } from './components/GameDetailModal';
 import { PlayerDetailModal } from './components/PlayerDetailModal';
 import { TeamDetailModal } from './components/TeamDetailModal';
 import { ParlayBuilderModal } from './components/ParlayBuilderModal';
+import { WatchlistModal } from './components/WatchlistModal';
+import {
+  buildFollowedPlayer,
+  buildFollowedTeam,
+  buildSavedWatchPick,
+  deleteCloudWatchItem,
+  fetchCloudWatchlist,
+  loadAlertsEnabled,
+  loadLocalWatchlist,
+  mergeWatchlists,
+  notifyWatchlistEvent,
+  refreshSavedWatchPicks,
+  saveAlertsEnabled,
+  saveLocalWatchlist,
+  upsertCloudWatchItem,
+  type SavedWatchPick,
+  type WatchlistState,
+} from './services/watchlistService';
 import {
   buildParlayLegKey,
   computeParlayMetrics,
@@ -70,7 +89,7 @@ import {
   type SavedTicket,
 } from './services/parlayService';
 import type { PropRecommendation } from './utils/betting';
-import type { Game, League, Season, SyncRun, Team, TeamStanding } from './types/database';
+import type { Game, League, Player, Season, SyncRun, Team, TeamStanding } from './types/database';
 
 type TabKey = 'radar' | 'games' | 'leaders' | 'compare' | 'standings' | 'explore';
 
@@ -216,6 +235,73 @@ export function App() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showParlayModal]);
+
+  // Watchlist (Mi Lista: followed players, teams & saved picks with live alerts)
+  const [watchlist, setWatchlist] = useState<WatchlistState>(loadLocalWatchlist);
+  const [alertsEnabled, setAlertsEnabled] = useState<boolean>(loadAlertsEnabled);
+  const [showWatchlistModal, setShowWatchlistModal] = useState(false);
+
+  const followedPlayerIds = useMemo(
+    () => new Set(watchlist.players.map((p) => p.playerId)),
+    [watchlist.players],
+  );
+  const followedTeamIds = useMemo(
+    () => new Set(watchlist.teams.map((t) => t.teamId)),
+    [watchlist.teams],
+  );
+  const savedPickKeys = useMemo(
+    () => new Set(watchlist.picks.map((p) => p.key)),
+    [watchlist.picks],
+  );
+  const watchlistTotalCount =
+    watchlist.picks.length + watchlist.teams.length + watchlist.players.length;
+
+  useEffect(() => {
+    saveLocalWatchlist(watchlist);
+  }, [watchlist]);
+
+  useEffect(() => {
+    saveAlertsEnabled(alertsEnabled);
+  }, [alertsEnabled]);
+
+  useEffect(() => {
+    if (!authUser) return;
+    let active = true;
+    void fetchCloudWatchlist(authUser.id).then((cloud) => {
+      if (!active || !cloud) return;
+      setWatchlist((prev) => mergeWatchlists(prev, cloud));
+    });
+    return () => {
+      active = false;
+    };
+  }, [authUser]);
+
+  // Periodic background check when browser alerts are enabled
+  useEffect(() => {
+    if (!alertsEnabled) return;
+    if (!watchlist.picks.some((p) => !p.status || p.status === 'pending' || p.status === 'live')) {
+      return;
+    }
+    let active = true;
+    const pollPicks = async () => {
+      const res = await refreshSavedWatchPicks(watchlist.picks);
+      if (!active) return;
+      if (res.updatedCount > 0) {
+        setWatchlist((prev) => ({ ...prev, picks: res.picks }));
+        for (const wonPick of res.newlyWon) {
+          notifyWatchlistEvent(
+            'Pick cumplido · CourtVision',
+            `${wonPick.prop.subjectName} — ${wonPick.prop.pickLabel} (${wonPick.matchupLabel})`,
+          );
+        }
+      }
+    };
+    const timer = window.setInterval(() => void pollPicks(), 60_000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [alertsEnabled, watchlist.picks]);
 
   // Listen for Supabase Auth session changes (Google OAuth redirect + Email login/signup)
   useEffect(() => {
@@ -450,6 +536,98 @@ export function App() {
       stake: ticket.stake,
     }));
   }, []);
+
+  const handleToggleFollowPlayer = useCallback(
+    (player: Player, sportOverride?: 'basketball' | 'football') => {
+      const sp = sportOverride ?? activeSport;
+      setWatchlist((prev) => {
+        const exists = prev.players.some((p) => p.playerId === player.id);
+        if (exists) {
+          if (authUser) void deleteCloudWatchItem(authUser.id, 'player', String(player.id));
+          return { ...prev, players: prev.players.filter((p) => p.playerId !== player.id) };
+        }
+        const entry = buildFollowedPlayer(player, sp);
+        if (authUser) void upsertCloudWatchItem(authUser.id, 'player', String(player.id), sp, entry);
+        return { ...prev, players: [entry, ...prev.players] };
+      });
+    },
+    [activeSport, authUser],
+  );
+
+  const handleToggleFollowTeam = useCallback(
+    (team: Team, sportOverride?: 'basketball' | 'football') => {
+      const sp = sportOverride ?? activeSport;
+      setWatchlist((prev) => {
+        const exists = prev.teams.some((t) => t.teamId === team.id);
+        if (exists) {
+          if (authUser) void deleteCloudWatchItem(authUser.id, 'team', String(team.id));
+          return { ...prev, teams: prev.teams.filter((t) => t.teamId !== team.id) };
+        }
+        const entry = buildFollowedTeam(team, sp);
+        if (authUser) void upsertCloudWatchItem(authUser.id, 'team', String(team.id), sp, entry);
+        return { ...prev, teams: [entry, ...prev.teams] };
+      });
+    },
+    [activeSport, authUser],
+  );
+
+  const handleToggleSavePick = useCallback(
+    (
+      game: Game,
+      prop: PropRecommendation,
+      sportOverride?: 'basketball' | 'football',
+      leagueNameOverride?: string,
+    ) => {
+      const sp = sportOverride ?? activeSport;
+      const lgName = leagueNameOverride ?? activeLeague?.short_name;
+      const key = buildParlayLegKey(game.id, prop.id);
+      setWatchlist((prev) => {
+        const exists = prev.picks.some((p) => p.key === key);
+        if (exists) {
+          if (authUser) void deleteCloudWatchItem(authUser.id, 'pick', key);
+          return { ...prev, picks: prev.picks.filter((p) => p.key !== key) };
+        }
+        const entry = buildSavedWatchPick(game, prop, sp, lgName);
+        if (authUser) void upsertCloudWatchItem(authUser.id, 'pick', key, sp, entry);
+        return { ...prev, picks: [entry, ...prev.picks] };
+      });
+    },
+    [activeSport, activeLeague?.short_name, authUser],
+  );
+
+  const handleUpdateWatchPicksStatus = useCallback(
+    (updatedPicks: SavedWatchPick[]) => {
+      setWatchlist((prev) => ({ ...prev, picks: updatedPicks }));
+    },
+    [],
+  );
+
+  const handleRemoveWatchPick = useCallback(
+    (pickKey: string) => {
+      setWatchlist((prev) => ({ ...prev, picks: prev.picks.filter((p) => p.key !== pickKey) }));
+      if (authUser) void deleteCloudWatchItem(authUser.id, 'pick', pickKey);
+    },
+    [authUser],
+  );
+
+  const handleRemoveWatchTeam = useCallback(
+    (teamId: number) => {
+      setWatchlist((prev) => ({ ...prev, teams: prev.teams.filter((t) => t.teamId !== teamId) }));
+      if (authUser) void deleteCloudWatchItem(authUser.id, 'team', String(teamId));
+    },
+    [authUser],
+  );
+
+  const handleRemoveWatchPlayer = useCallback(
+    (playerId: number) => {
+      setWatchlist((prev) => ({
+        ...prev,
+        players: prev.players.filter((p) => p.playerId !== playerId),
+      }));
+      if (authUser) void deleteCloudWatchItem(authUser.id, 'player', String(playerId));
+    },
+    [authUser],
+  );
   const sportLeagues = leagues.filter(
     (l) => (l.sport === 'football' ? 'football' : 'basketball') === activeSport,
   );
@@ -773,6 +951,29 @@ export function App() {
               {(slipLegs.length > 0 || savedTickets.length > 0) && (
                 <span className="px-1.5 py-0.2 rounded bg-white/[0.12] text-[10px] font-bold tabular-nums text-white">
                   {slipLegs.length > 0 ? slipLegs.length : savedTickets.length}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowWatchlistModal(true)}
+              className={`inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1.5 rounded-lg border transition-colors whitespace-nowrap ${
+                watchlistTotalCount > 0
+                  ? 'bg-amber-500/14 text-amber-200 border-amber-400/40 hover:bg-amber-500/24'
+                  : 'bg-white/[0.04] text-slate-200 border-white/[0.1] hover:bg-white/[0.08]'
+              }`}
+              title="Abrir Mi Lista (Jugadores, Equipos y Picks guardados)"
+              aria-label="Abrir Mi Lista de favoritos y picks guardados"
+            >
+              <Star
+                className={`w-3.5 h-3.5 shrink-0 ${watchlistTotalCount > 0 ? 'fill-amber-300/30 text-amber-300' : ''}`}
+                aria-hidden="true"
+              />
+              <span className="hidden lg:inline">Mi Lista</span>
+              {watchlistTotalCount > 0 && (
+                <span className="px-1.5 py-0.2 rounded bg-white/[0.12] text-[10px] font-bold tabular-nums text-white">
+                  {watchlistTotalCount}
                 </span>
               )}
             </button>
@@ -1132,8 +1333,14 @@ export function App() {
               isInSlip={slipLegKeys.has(
                 buildParlayLegKey(activePropView.game.id, activePropView.prop.id),
               )}
+              isSavedPick={savedPickKeys.has(
+                buildParlayLegKey(activePropView.game.id, activePropView.prop.id),
+              )}
               onToggleSlipLeg={(gm, pr) =>
                 handleToggleSlipLeg(gm, pr, activePropView.sport ?? activeSport)
+              }
+              onToggleSavePick={(gm, pr) =>
+                handleToggleSavePick(gm, pr, activePropView.sport ?? activeSport)
               }
               onBack={() => setActivePropView(null)}
               onSelectProp={(nextProp) =>
@@ -1157,7 +1364,9 @@ export function App() {
                   leagues={leagues}
                   isPro={hasProAccess}
                   slipLegKeys={slipLegKeys}
+                  savedPickKeys={savedPickKeys}
                   onToggleSlipLeg={handleToggleSlipLeg}
+                  onToggleSavePick={handleToggleSavePick}
                   onOpenPropAnalysis={(payload, sp) =>
                     navigateWithTransition(() => setActivePropView({ ...payload, sport: sp }), true)
                   }
@@ -1337,6 +1546,10 @@ export function App() {
           team={selectedTeam.team}
           standing={selectedTeam.standing}
           sport={selectedTeam.sport ?? activeSport}
+          isFollowed={followedTeamIds.has(selectedTeam.team.id)}
+          onToggleFollowTeam={(tm) =>
+            handleToggleFollowTeam(tm, selectedTeam.sport ?? activeSport)
+          }
           onClose={() => setSelectedTeam(null)}
           onSelectPlayer={(pid) => {
             setSelectedPlayerSport(selectedTeam.sport ?? activeSport);
@@ -1356,6 +1569,10 @@ export function App() {
           playerId={selectedPlayerId}
           sport={selectedPlayerSport ?? activeSport}
           isPro={hasProAccess}
+          isFollowed={followedPlayerIds.has(selectedPlayerId)}
+          onToggleFollowPlayer={(pl) =>
+            handleToggleFollowPlayer(pl, selectedPlayerSport ?? activeSport)
+          }
           onClose={() => {
             setSelectedPlayerId(null);
             setSelectedPlayerSport(null);
@@ -1458,6 +1675,31 @@ export function App() {
           onDeleteTicket={handleDeleteTicket}
           onCloneTicketToSlip={handleCloneTicketToSlip}
           onClose={() => setShowParlayModal(false)}
+        />
+      )}
+
+      {showWatchlistModal && (
+        <WatchlistModal
+          watchlist={watchlist}
+          alertsEnabled={alertsEnabled}
+          isSignedIn={Boolean(authUser)}
+          slipLegKeys={slipLegKeys}
+          onToggleAlerts={setAlertsEnabled}
+          onUpdatePicksStatus={handleUpdateWatchPicksStatus}
+          onRemovePick={handleRemoveWatchPick}
+          onRemoveTeam={handleRemoveWatchTeam}
+          onRemovePlayer={handleRemoveWatchPlayer}
+          onToggleSlipLeg={handleToggleSlipLeg}
+          onSelectGame={(gm, sp) => {
+            setSelectedGameSport(sp);
+            setSelectedGame(gm);
+          }}
+          onSelectTeam={(tm, sp) => setSelectedTeam({ team: tm, sport: sp })}
+          onSelectPlayer={(pid, sp) => {
+            setSelectedPlayerSport(sp);
+            setSelectedPlayerId(pid);
+          }}
+          onClose={() => setShowWatchlistModal(false)}
         />
       )}
 

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   BarChart3,
+  Bookmark,
   Check,
   CheckCircle2,
   ExternalLink,
@@ -36,7 +37,9 @@ interface RadarViewProps {
   leagues: League[];
   isPro: boolean;
   slipLegKeys: Set<string>;
+  savedPickKeys?: Set<string>;
   onToggleSlipLeg: (game: Game, prop: PropRecommendation, sport: 'basketball' | 'football', leagueName?: string) => void;
+  onToggleSavePick?: (game: Game, prop: PropRecommendation, sport: 'basketball' | 'football', leagueName?: string) => void;
   onOpenPropAnalysis: (payload: SelectedPropPayload, sport: 'basketball' | 'football') => void;
   onSelectGame: (game: Game, sport: 'basketball' | 'football') => void;
   onSelectPlayer: (playerId: number, sport: 'basketball' | 'football') => void;
@@ -106,7 +109,9 @@ export function RadarView({
   leagues,
   isPro,
   slipLegKeys,
+  savedPickKeys,
   onToggleSlipLeg,
+  onToggleSavePick,
   onOpenPropAnalysis,
   onSelectGame,
   onSelectPlayer,
@@ -644,28 +649,52 @@ export function RadarView({
                         </button>
 
                         {!locked && (
-                          <button
-                            type="button"
-                            aria-pressed={inSlip}
-                            onClick={() => onToggleSlipLeg(game, prop, sport, league.short_name)}
-                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold border transition-colors ${
-                              inSlip
-                                ? 'bg-blue-500/20 text-blue-200 border-blue-400/50 hover:bg-blue-500/30'
-                                : 'bg-white/[0.06] text-slate-100 border-white/[0.12] hover:bg-white/[0.14]'
-                            }`}
-                          >
-                            {inSlip ? (
-                              <>
-                                <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                                <span>En boleto</span>
-                              </>
-                            ) : (
-                              <>
-                                <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                                <span>Boleto</span>
-                              </>
-                            )}
-                          </button>
+                          <div className="flex items-center gap-1.5">
+                            {onToggleSavePick && (() => {
+                              const saved = Boolean(savedPickKeys?.has(buildParlayLegKey(game.id, prop.id)));
+                              return (
+                                <button
+                                  type="button"
+                                  aria-pressed={saved}
+                                  onClick={() => onToggleSavePick(game, prop, sport, league.short_name)}
+                                  className={`inline-flex items-center justify-center p-1.5 rounded-lg border transition-colors ${
+                                    saved
+                                      ? 'bg-amber-500/18 text-amber-200 border-amber-400/45 hover:bg-amber-500/28'
+                                      : 'bg-white/[0.05] text-slate-300 border-white/[0.1] hover:text-white hover:bg-white/[0.12]'
+                                  }`}
+                                  aria-label={saved ? 'Quitar pick de Mi Lista' : 'Guardar pick en Mi Lista'}
+                                  title={saved ? 'Guardado en Mi Lista' : 'Guardar en Mi Lista'}
+                                >
+                                  <Bookmark
+                                    className={`w-3.5 h-3.5 ${saved ? 'fill-amber-300 text-amber-300' : ''}`}
+                                    aria-hidden="true"
+                                  />
+                                </button>
+                              );
+                            })()}
+                            <button
+                              type="button"
+                              aria-pressed={inSlip}
+                              onClick={() => onToggleSlipLeg(game, prop, sport, league.short_name)}
+                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold border transition-colors ${
+                                inSlip
+                                  ? 'bg-blue-500/20 text-blue-200 border-blue-400/50 hover:bg-blue-500/30'
+                                  : 'bg-white/[0.06] text-slate-100 border-white/[0.12] hover:bg-white/[0.14]'
+                              }`}
+                            >
+                              {inSlip ? (
+                                <>
+                                  <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                                  <span>En boleto</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                                  <span>Boleto</span>
+                                </>
+                              )}
+                            </button>
+                          </div>
                         )}
                       </div>
                     </article>

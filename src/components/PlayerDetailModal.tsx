@@ -10,6 +10,7 @@ import {
   Target,
   ArrowUpDown,
   Lock,
+  Star,
 } from 'lucide-react';
 import { fetchGameById, fetchPlayerProfileAndLogs } from '../services/basketballApi';
 import { downloadPlayerStatCard } from '../utils/shareCard';
@@ -44,6 +45,8 @@ interface PlayerDetailModalProps {
   playerId: number;
   sport?: 'basketball' | 'football';
   isPro: boolean;
+  isFollowed?: boolean;
+  onToggleFollowPlayer?: (player: Player) => void;
   onClose: () => void;
   onOpenProModal: () => void;
   onSelectGame?: (game: Game) => void;
@@ -55,6 +58,8 @@ export function PlayerDetailModal({
   playerId,
   sport = 'basketball',
   isPro,
+  isFollowed = false,
+  onToggleFollowPlayer,
   onClose,
   onOpenProModal,
   onSelectGame,
@@ -252,14 +257,34 @@ export function PlayerDetailModal({
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={requestClose}
-                  className="p-1.5 rounded-full bg-white/[0.05] border border-white/[0.1] text-slate-300 hover:text-white"
-                  aria-label="Cerrar"
-                >
-                  <X className="w-4 h-4" aria-hidden="true" />
-                </button>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {onToggleFollowPlayer && (
+                    <button
+                      type="button"
+                      aria-pressed={isFollowed}
+                      onClick={() => onToggleFollowPlayer(player)}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+                        isFollowed
+                          ? 'bg-amber-500/18 text-amber-200 border-amber-400/45 hover:bg-amber-500/28'
+                          : 'bg-white/[0.05] text-slate-200 border-white/[0.12] hover:bg-white/[0.1]'
+                      }`}
+                    >
+                      <Star
+                        className={`w-3.5 h-3.5 ${isFollowed ? 'fill-amber-300 text-amber-300' : ''}`}
+                        aria-hidden="true"
+                      />
+                      <span>{isFollowed ? 'Siguiendo' : 'Seguir'}</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={requestClose}
+                    className="p-1.5 rounded-full bg-white/[0.05] border border-white/[0.1] text-slate-300 hover:text-white"
+                    aria-label="Cerrar"
+                  >
+                    <X className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                </div>
               </div>
 
               {average && (
