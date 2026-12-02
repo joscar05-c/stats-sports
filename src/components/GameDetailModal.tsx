@@ -58,6 +58,8 @@ import type { AnyBettingContext } from './PropsSidebar';
 import { isNativeAndroid } from '../utils/platform';
 import { PropsEffectivenessCard, type PropResultFilter } from './PropsEffectivenessCard';
 import { PastGamesHistoryPanel } from './PastGamesHistoryPanel';
+import { MatchMomentumCard } from './MatchMomentumCard';
+import { H2HAnalyticsCard } from './H2HAnalyticsCard';
 import { ModalDialog } from './ModalDialog';
 
 interface GameDetailModalProps {
@@ -1675,6 +1677,9 @@ export function GameDetailModal({
         ) : section === 'teamstats' ? (
           sport === 'football' ? (
             <div className="flex-1 min-h-0 overflow-auto p-4 sm:p-5 space-y-4">
+              {game.status !== 'scheduled' && (
+                <MatchMomentumCard game={game} sport="football" />
+              )}
               {game.status !== 'scheduled' && (() => {
                 const hs = game.sport_stats?.home;
                 const as_ = game.sport_stats?.away;
@@ -2033,6 +2038,15 @@ export function GameDetailModal({
             </div>
           ) : (
           <div className="flex-1 min-h-0 overflow-auto p-4 sm:p-5 space-y-4">
+            {/* Live or Final Quarter Flow & Pace Momentum */}
+            {game.status !== 'scheduled' && (
+              <MatchMomentumCard
+                game={game}
+                sport="basketball"
+                awayNbaTotals={stats.length > 0 ? awayTotals : undefined}
+                homeNbaTotals={stats.length > 0 ? homeTotals : undefined}
+              />
+            )}
             {/* Live or Final Game Collective Comparison */}
             {game.status !== 'scheduled' && stats.length > 0 && (
               <div className="rounded-xl bg-[#0e1117] border border-white/[0.08] p-4 space-y-3.5 tabular-nums">
@@ -2396,7 +2410,15 @@ export function GameDetailModal({
                 Cargando historial de partidos jugados...
               </div>
             ) : (
-              <PastGamesHistoryPanel
+              <>
+                <H2HAnalyticsCard
+                  game={game}
+                  sport={sport}
+                  h2hGames={betCtx?.h2hGames ?? []}
+                  awayRecentGames={betCtx?.awayRecentGames ?? []}
+                  homeRecentGames={betCtx?.homeRecentGames ?? []}
+                />
+                <PastGamesHistoryPanel
                 games={
                   historyTeamTab === 'away'
                     ? betCtx?.awayRecentGames ?? []
@@ -2426,6 +2448,7 @@ export function GameDetailModal({
                 }
                 onSelectGame={handleOpenPastGame}
               />
+              </>
             )}
           </div>
         ) : (
