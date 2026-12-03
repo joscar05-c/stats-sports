@@ -149,7 +149,10 @@ export function StandingsView({
     });
   };
 
-  const isUcl = leagueSlug === 'champions-league';
+  const isUcl =
+    leagueSlug === 'champions-league' ||
+    leagueSlug === 'europa-league' ||
+    leagueSlug === 'conference-league';
   const isLibertadores = leagueSlug === 'libertadores';
   const isSudamericana = leagueSlug === 'sudamericana';
   const isMls = leagueSlug === 'mls';
@@ -176,19 +179,21 @@ export function StandingsView({
         </h2>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            aria-pressed={simulatorOpen}
-            onClick={() => setSimulatorOpen((v) => !v)}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
-              simulatorOpen || simCount > 0
-                ? 'bg-blue-500/18 text-blue-200 border-blue-400/45 hover:bg-blue-500/28'
-                : 'bg-[#12151c] text-slate-300 border-white/[0.08] hover:text-white hover:border-white/[0.16]'
-            }`}
-          >
-            <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Simulador &amp; Proyección</span>
-          </button>
+          {simRows.length > 0 && (
+            <button
+              type="button"
+              aria-pressed={simulatorOpen}
+              onClick={() => setSimulatorOpen((v) => !v)}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+                simulatorOpen || simCount > 0
+                  ? 'bg-blue-500/18 text-blue-200 border-blue-400/45 hover:bg-blue-500/28'
+                  : 'bg-[#12151c] text-slate-300 border-white/[0.08] hover:text-white hover:border-white/[0.16]'
+              }`}
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Simulador &amp; Proyección</span>
+            </button>
+          )}
 
           {sport !== 'football' && (
             <div className="inline-flex rounded-lg bg-[#12151c] border border-white/[0.08] p-1">
@@ -454,8 +459,14 @@ export function StandingsView({
       {loading ? (
         <div className="h-80 rounded-xl sb-card animate-pulse" />
       ) : simRows.length === 0 ? (
-        <div className="sb-card rounded-xl p-8 text-center text-sm text-slate-400">
-          Sin tabla de posiciones disponible para esta liga/temporada.
+        <div className="sb-card rounded-xl p-8 text-center space-y-1.5">
+          <Trophy className="w-6 h-6 text-slate-500 mx-auto" aria-hidden="true" />
+          <div className="text-sm font-semibold text-slate-200">
+            Torneo sin tabla de posiciones general
+          </div>
+          <p className="text-xs text-slate-400 max-w-md mx-auto">
+            Esta competición se disputa por eliminación directa o aún no tiene fase de tabla activa. Consulta los cruces, resultados y estadísticas en la pestaña Partidos.
+          </p>
         </div>
       ) : (
         <div className="sb-card rounded-xl overflow-hidden">

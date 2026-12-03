@@ -38,7 +38,7 @@ HEADERS = {
     "Accept": "application/json",
 }
 
-LEAGUE_CATALOG: dict[str, dict[str, str]] = {
+LEAGUE_CATALOG: dict[str, dict[str, str | None]] = {
     "eng.1": {
         "slug": "premier-league",
         "name": "English Premier League",
@@ -74,6 +74,7 @@ LEAGUE_CATALOG: dict[str, dict[str, str]] = {
         "country": "Francia",
         "logo_url": "https://a.espncdn.com/i/leaguelogos/soccer/500/9.png",
     },
+    # Copas Europeas de Clubes y Selecciones (UEFA)
     "uefa.champions": {
         "slug": "champions-league",
         "name": "UEFA Champions League",
@@ -81,6 +82,206 @@ LEAGUE_CATALOG: dict[str, dict[str, str]] = {
         "country": "Europa",
         "logo_url": "https://a.espncdn.com/i/leaguelogos/soccer/500/2.png",
     },
+    "uefa.europa": {
+        "slug": "europa-league",
+        "name": "UEFA Europa League",
+        "short_name": "Europa League",
+        "country": "Europa",
+        "logo_url": "https://a.espncdn.com/i/leaguelogos/soccer/500/2310.png",
+    },
+    "uefa.europa.conf": {
+        "slug": "conference-league",
+        "name": "UEFA Conference League",
+        "short_name": "Conference League",
+        "country": "Europa",
+        "logo_url": "https://a.espncdn.com/i/leaguelogos/soccer/500/20296.png",
+    },
+    "uefa.super_cup": {
+        "slug": "uefa-super-cup",
+        "name": "UEFA Super Cup",
+        "short_name": "Supercopa UEFA",
+        "country": "Europa",
+        "logo_url": "https://a.espncdn.com/i/leaguelogos/soccer/500/1272.png",
+    },
+    "uefa.nations": {
+        "slug": "uefa-nations-league",
+        "name": "UEFA Nations League",
+        "short_name": "Nations League",
+        "country": "Europa",
+        "logo_url": "https://a.espncdn.com/i/leaguelogos/soccer/500/2395.png",
+    },
+    "uefa.wchampions": {
+        "slug": "womens-champions-league",
+        "name": "UEFA Women's Champions League",
+        "short_name": "UWCL",
+        "country": "Europa",
+        "logo_url": "https://a.espncdn.com/i/leaguelogos/soccer/500/2408.png",
+    },
+    "uefa.w.europa": {
+        "slug": "womens-europa-cup",
+        "name": "UEFA Women's Europa Cup",
+        "short_name": "Women's Europa Cup",
+        "country": "Europa",
+        "logo_url": None,
+    },
+    # Copas Nacionales Europeas
+    "esp.copa_del_rey": {
+        "slug": "copa-del-rey",
+        "name": "Copa del Rey",
+        "short_name": "Copa del Rey",
+        "country": "España",
+        "logo_url": "https://a.espncdn.com/i/leaguelogos/soccer/500/80.png",
+    },
+    "ita.coppa_italia": {
+        "slug": "coppa-italia",
+        "name": "Coppa Italia",
+        "short_name": "Coppa Italia",
+        "country": "Italia",
+        "logo_url": "https://a.espncdn.com/i/leaguelogos/soccer/500/2192.png",
+    },
+    "eng.fa": {
+        "slug": "fa-cup",
+        "name": "English FA Cup",
+        "short_name": "FA Cup",
+        "country": "Inglaterra",
+        "logo_url": "https://a.espncdn.com/i/leaguelogos/soccer/500/40.png",
+    },
+    "eng.league_cup": {
+        "slug": "carabao-cup",
+        "name": "English Carabao Cup",
+        "short_name": "Carabao Cup",
+        "country": "Inglaterra",
+        "logo_url": "https://a.espncdn.com/i/leaguelogos/soccer/500/41.png",
+    },
+    "ger.dfb_pokal": {
+        "slug": "dfb-pokal",
+        "name": "DFB-Pokal",
+        "short_name": "DFB-Pokal",
+        "country": "Alemania",
+        "logo_url": "https://a.espncdn.com/i/leaguelogos/soccer/500/2061.png",
+    },
+    "fra.coupe_de_france": {
+        "slug": "coupe-de-france",
+        "name": "Coupe de France",
+        "short_name": "Coupe de France",
+        "country": "Francia",
+        "logo_url": "https://a.espncdn.com/i/leaguelogos/soccer/500/182.png",
+    },
+    "por.taca.portugal": {
+        "slug": "taca-de-portugal",
+        "name": "Taça de Portugal",
+        "short_name": "Taça de Portugal",
+        "country": "Portugal",
+        "logo_url": None,
+    },
+    "ned.cup": {
+        "slug": "knvb-beker",
+        "name": "KNVB Beker",
+        "short_name": "KNVB Beker",
+        "country": "Países Bajos",
+        "logo_url": "https://a.espncdn.com/i/leaguelogos/soccer/500/2196.png",
+    },
+    "sco.tennents": {
+        "slug": "scottish-cup",
+        "name": "Scottish Cup",
+        "short_name": "Scottish Cup",
+        "country": "Escocia",
+        "logo_url": None,
+    },
+    "sco.cis": {
+        "slug": "scottish-league-cup",
+        "name": "Scottish League Cup",
+        "short_name": "Scottish League Cup",
+        "country": "Escocia",
+        "logo_url": None,
+    },
+    "eng.trophy": {
+        "slug": "efl-trophy",
+        "name": "English EFL Trophy",
+        "short_name": "EFL Trophy",
+        "country": "Inglaterra",
+        "logo_url": "https://a.espncdn.com/i/leaguelogos/soccer/500/42.png",
+    },
+    "sco.challenge": {
+        "slug": "scottish-challenge-cup",
+        "name": "Scottish Challenge Cup",
+        "short_name": "Challenge Cup",
+        "country": "Escocia",
+        "logo_url": None,
+    },
+    # Supercopas Nacionales Europeas
+    "esp.super_cup": {
+        "slug": "supercopa-espana",
+        "name": "Supercopa de España",
+        "short_name": "Supercopa España",
+        "country": "España",
+        "logo_url": "https://a.espncdn.com/i/leaguelogos/soccer/500/431.png",
+    },
+    "ita.super_cup": {
+        "slug": "supercoppa-italiana",
+        "name": "Supercoppa Italiana",
+        "short_name": "Supercoppa Italia",
+        "country": "Italia",
+        "logo_url": None,
+    },
+    "eng.charity": {
+        "slug": "community-shield",
+        "name": "FA Community Shield",
+        "short_name": "Community Shield",
+        "country": "Inglaterra",
+        "logo_url": None,
+    },
+    "ger.super_cup": {
+        "slug": "dfl-supercup",
+        "name": "DFL-Supercup",
+        "short_name": "Supercopa Alemania",
+        "country": "Alemania",
+        "logo_url": None,
+    },
+    "fra.super_cup": {
+        "slug": "trophee-des-champions",
+        "name": "Trophée des Champions",
+        "short_name": "Supercopa Francia",
+        "country": "Francia",
+        "logo_url": None,
+    },
+    "ned.supercup": {
+        "slug": "johan-cruyff-shield",
+        "name": "Johan Cruyff Shield",
+        "short_name": "Supercopa P. Bajos",
+        "country": "Países Bajos",
+        "logo_url": None,
+    },
+    # Copas Nacionales Femeninas Europeas
+    "esp.copa_de_la_reina": {
+        "slug": "copa-de-la-reina",
+        "name": "Copa de la Reina",
+        "short_name": "Copa de la Reina",
+        "country": "España",
+        "logo_url": None,
+    },
+    "eng.w.fa": {
+        "slug": "womens-fa-cup",
+        "name": "Women's FA Cup",
+        "short_name": "Women's FA Cup",
+        "country": "Inglaterra",
+        "logo_url": None,
+    },
+    "eng.w.league_cup": {
+        "slug": "wsl-league-cup",
+        "name": "WSL League Cup",
+        "short_name": "WSL League Cup",
+        "country": "Inglaterra",
+        "logo_url": None,
+    },
+    "ned.w.knvb_cup": {
+        "slug": "knvb-beker-vrouwen",
+        "name": "KNVB Beker Vrouwen",
+        "short_name": "KNVB Beker Fem.",
+        "country": "Países Bajos",
+        "logo_url": None,
+    },
+    # Copas y Ligas de América
     "conmebol.libertadores": {
         "slug": "libertadores",
         "name": "CONMEBOL Libertadores",
@@ -407,7 +608,16 @@ def normalize_person_name(val: str | None) -> str:
 
 
 def build_fpl_photo_resolver(league_code: str) -> Callable[[str, str | None], str | None]:
-    if league_code not in ("eng.1", "uefa.champions"):
+    if league_code not in (
+        "eng.1",
+        "eng.fa",
+        "eng.league_cup",
+        "eng.charity",
+        "uefa.champions",
+        "uefa.europa",
+        "uefa.europa.conf",
+        "uefa.super_cup",
+    ):
         return lambda _name, _abbr=None: None
     try:
         fpl = fetch_json("https://fantasy.premierleague.com/api/bootstrap-static/")
@@ -485,10 +695,29 @@ DEATH_DESC_RE = re.compile(r"\b(?:18|19|20)\d{2}\s*[–\-]\s*(?:18|19|20)\d{2}\b
 BORN_YEAR_DESC_RE = re.compile(r"(?:born|n\.|nacido en|nascido em|nasc\.|geboren)\s+(\d{4})\b", re.I)
 LEAGUE_SECONDARY_WIKIS: dict[str, list[str]] = {
     "esp.1": ["es"],
+    "esp.copa_del_rey": ["es"],
+    "esp.super_cup": ["es"],
+    "esp.copa_de_la_reina": ["es"],
     "ita.1": ["it"],
+    "ita.coppa_italia": ["it"],
+    "ita.super_cup": ["it"],
     "ger.1": ["de"],
+    "ger.dfb_pokal": ["de"],
+    "ger.super_cup": ["de"],
     "fra.1": ["fr"],
+    "fra.coupe_de_france": ["fr"],
+    "fra.super_cup": ["fr"],
+    "por.taca.portugal": ["pt"],
+    "ned.cup": ["nl"],
+    "ned.supercup": ["nl"],
+    "ned.w.knvb_cup": ["nl"],
     "uefa.champions": ["es", "it", "de", "fr"],
+    "uefa.europa": ["es", "it", "de", "fr"],
+    "uefa.europa.conf": ["es", "it", "de", "fr"],
+    "uefa.super_cup": ["es", "it", "de", "fr"],
+    "uefa.nations": ["es", "it", "de", "fr"],
+    "uefa.wchampions": ["es", "it", "de", "fr"],
+    "uefa.w.europa": ["es", "it", "de", "fr"],
     "conmebol.libertadores": ["es", "pt"],
     "conmebol.sudamericana": ["es", "pt"],
     "arg.1": ["es"],
@@ -727,8 +956,14 @@ def sync_league(
     now_iso = dt.datetime.now(dt.timezone.utc).isoformat()
 
     # 1. Fetch teams, standings, and default scoreboard (calendar + current season)
-    teams_json = fetch_json(f"{ESPN_BASE}/site/v2/sports/soccer/{league_code}/teams")
-    standings_json = fetch_json(f"{ESPN_BASE}/v2/sports/soccer/{league_code}/standings")
+    try:
+        teams_json = fetch_json(f"{ESPN_BASE}/site/v2/sports/soccer/{league_code}/teams")
+    except Exception:
+        teams_json = {}
+    try:
+        standings_json = fetch_json(f"{ESPN_BASE}/v2/sports/soccer/{league_code}/standings")
+    except Exception:
+        standings_json = {}
     default_sb = fetch_json(f"{ESPN_BASE}/site/v2/sports/soccer/{league_code}/scoreboard")
 
     season_year = 2026
@@ -786,7 +1021,7 @@ def sync_league(
     )
     season_id = season_rows[0]["id"]
 
-    # 2. Upsert Teams (20 clubs)
+    # 2. Upsert Teams
     existing_teams = sb.select_all(
         "teams", f"league_id=eq.{league_id}&external_source=eq.{EXTERNAL_SOURCE}&select=id,external_id"
     )
@@ -798,6 +1033,7 @@ def sync_league(
     valid_team_ids: set[str] = set()
     team_abbr_by_ext: dict[str, str] = {}
     new_teams: list[dict[str, Any]] = []
+    team_updates: list[tuple[int, dict[str, Any]]] = []
     for item in raw_teams:
         t = item.get("team") or {}
         tid = str(t.get("id") or "")
@@ -823,14 +1059,22 @@ def sync_league(
         }
         existing_tid = team_id_map.get(tid)
         if existing_tid:
-            sb._request("PATCH", f"teams?id=eq.{existing_tid}", payload, {"Prefer": "return=minimal"})
+            team_updates.append((existing_tid, payload))
         else:
             new_teams.append(payload)
 
+    if team_updates:
+        def patch_team(item: tuple[int, dict[str, Any]]) -> None:
+            existing_tid, pl = item
+            sb._request("PATCH", f"teams?id=eq.{existing_tid}", pl, {"Prefer": "return=minimal"})
+        with concurrent.futures.ThreadPoolExecutor(max_workers=10) as ex:
+            list(ex.map(patch_team, team_updates))
+
     if new_teams:
-        inserted = sb._request("POST", "teams", new_teams) or []
-        for r in inserted:
-            team_id_map[str(r["external_id"])] = r["id"]
+        for i in range(0, len(new_teams), 200):
+            inserted = sb._request("POST", "teams", new_teams[i : i + 200]) or []
+            for r in inserted:
+                team_id_map[str(r["external_id"])] = r["id"]
 
     # 3. Upsert Standings
     children = standings_json.get("children", [])
@@ -887,7 +1131,202 @@ def sync_league(
     if standing_payloads:
         sb.upsert_on_conflict("team_standings", standing_payloads, "season_id,team_id")
 
-    # 4. Sync Team Rosters into `players`
+    # 4. Determine calendar matchdays & fetch matches (auto-backfill first time a league/season has 0 games)
+    now_pet = dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=5)
+    today_date = now_pet.date()
+    effective_backfill = backfill_season
+    if not effective_backfill:
+        has_any_game = sb._request(
+            "GET",
+            f"games?league_id=eq.{league_id}&season_id=eq.{season_id}&select=id&limit=1",
+            None,
+            {"Prefer": "count=none"},
+        )
+        if not has_any_game:
+            effective_backfill = True
+            print(f"[INFO] {meta['short_name']}: no matches yet in DB; running full-season auto-backfill.")
+
+    is_calendar_year = league_code.startswith("conmebol.") or league_code in (
+        "arg.1",
+        "bra.1",
+        "col.1",
+        "chi.1",
+        "uru.1",
+        "par.1",
+        "per.1",
+        "ecu.1",
+        "bol.1",
+        "ven.1",
+        "usa.1",
+    )
+    season_start_raw = str(sb_season.get("startDate") or "")[:10]
+    season_start_date: dt.date | None = None
+    if len(season_start_raw) == 10:
+        try:
+            season_start_date = dt.date.fromisoformat(season_start_raw)
+        except ValueError:
+            season_start_date = None
+
+    min_date = (
+        (season_start_date or dt.date(season_year, 1 if is_calendar_year else 7, 1))
+        if effective_backfill
+        else (today_date - dt.timedelta(days=days_back))
+    )
+    max_date = today_date + dt.timedelta(days=days_ahead)
+
+    cal_raw = (default_sb.get("leagues") or [{}])[0].get("calendar") or []
+    has_flat_day_calendar = any(isinstance(c, str) for c in cal_raw)
+    target_dates: list[str] = []
+    seen_cal: set[str] = set()
+    if has_flat_day_calendar:
+        for c in cal_raw:
+            if not isinstance(c, str):
+                continue
+            d_str = c[:10]
+            if len(d_str) != 10 or d_str in seen_cal:
+                continue
+            try:
+                d_obj = dt.date.fromisoformat(d_str)
+            except ValueError:
+                continue
+            if min_date <= d_obj <= max_date:
+                seen_cal.add(d_str)
+                target_dates.append(d_str)
+
+    games_by_ext: dict[str, dict[str, Any]] = {}
+    extra_missing_teams: dict[str, dict[str, Any]] = {}
+
+    def ingest_scoreboard_events(
+        events: list[dict[str, Any]],
+        fallback_date: str,
+        filter_min: dt.date | None = None,
+        filter_max: dt.date | None = None,
+    ) -> None:
+        for ev in events or []:
+            ev_id = str(ev.get("id") or "")
+            if not ev_id:
+                continue
+            comp = (ev.get("competitions") or [None])[0]
+            if not comp:
+                continue
+            competitors = comp.get("competitors") or []
+            home = next((c for c in competitors if c.get("homeAway") == "home"), None)
+            away = next((c for c in competitors if c.get("homeAway") == "away"), None)
+            if not home or not away:
+                continue
+            ht_obj = home.get("team") or {}
+            at_obj = away.get("team") or {}
+            ht_ext = str(ht_obj.get("id") or "")
+            at_ext = str(at_obj.get("id") or "")
+            if not ht_ext or not at_ext:
+                continue
+
+            st_obj = comp.get("status") or ev.get("status") or {}
+            status, status_detail = map_match_status(st_obj)
+            tipoff_at = ev.get("date") or f"{fallback_date}T00:00:00Z"
+            try:
+                dt_utc = dt.datetime.fromisoformat(tipoff_at.replace("Z", "+00:00"))
+                local_date_obj = (dt_utc - dt.timedelta(hours=5)).date()
+                local_date = local_date_obj.isoformat()
+            except Exception:
+                local_date = fallback_date
+                try:
+                    local_date_obj = dt.date.fromisoformat(fallback_date)
+                except ValueError:
+                    local_date_obj = today_date
+
+            if filter_min and local_date_obj < filter_min:
+                continue
+            if filter_max and local_date_obj > filter_max:
+                continue
+
+            for t_ext, t_obj in ((ht_ext, ht_obj), (at_ext, at_obj)):
+                if t_ext not in valid_team_ids:
+                    valid_team_ids.add(t_ext)
+                    abbr = t_obj.get("abbreviation") or t_ext[:3].upper()
+                    team_abbr_by_ext[t_ext] = abbr
+                    if t_ext not in team_id_map and t_ext not in extra_missing_teams:
+                        extra_missing_teams[t_ext] = {
+                            "league_id": league_id,
+                            "external_source": EXTERNAL_SOURCE,
+                            "external_id": t_ext,
+                            "name": t_obj.get("displayName") or t_obj.get("name") or t_ext,
+                            "short_name": t_obj.get("shortDisplayName") or t_obj.get("name") or t_ext,
+                            "abbreviation": abbr,
+                            "city": t_obj.get("location"),
+                            "primary_color": normalize_color(t_obj.get("color")),
+                            "alternate_color": normalize_color(t_obj.get("alternateColor")),
+                            "logo_url": t_obj.get("logo"),
+                            "is_active": True,
+                        }
+
+            games_by_ext[ev_id] = {
+                "external_source": EXTERNAL_SOURCE,
+                "external_id": ev_id,
+                "game_date": local_date,
+                "tipoff_at": tipoff_at,
+                "status": status,
+                "status_detail": status_detail,
+                "period": safe_int(st_obj.get("period"), 0),
+                "clock": st_obj.get("displayClock"),
+                "home_team_ext_id": ht_ext,
+                "away_team_ext_id": at_ext,
+                "home_score": safe_int(home.get("score"), 0),
+                "away_score": safe_int(away.get("score"), 0),
+                "home_linescores": None,
+                "away_linescores": None,
+                "venue": (comp.get("venue") or {}).get("fullName"),
+                "odds": extract_soccer_odds(comp.get("odds")),
+                "sport_stats": None,
+            }
+
+    range_label = f"{min_date.isoformat()}..{max_date.isoformat()}"
+    if not has_flat_day_calendar:
+        # Structured round-based cup calendar: fetch full year(s) in 1-2 requests!
+        cup_max_date = max(max_date, today_date + dt.timedelta(days=90))
+        range_label = f"{min_date.isoformat()}..{cup_max_date.isoformat()}"
+        years_to_fetch = list(range(min_date.year, cup_max_date.year + 1))
+        for yr in years_to_fetch:
+            try:
+                sb_yr = fetch_json(
+                    f"{ESPN_BASE}/site/v2/sports/soccer/{league_code}/scoreboard?dates={yr}&limit=500"
+                )
+                ingest_scoreboard_events(
+                    sb_yr.get("events") or [],
+                    today_date.isoformat(),
+                    filter_min=min_date,
+                    filter_max=cup_max_date,
+                )
+            except Exception:
+                pass
+        # Always also merge default scoreboard events within season window
+        ingest_scoreboard_events(
+            default_sb.get("events") or [],
+            today_date.isoformat(),
+            filter_min=season_start_date or min_date,
+            filter_max=cup_max_date,
+        )
+    else:
+        if not target_dates:
+            target_dates = [today_date.isoformat()]
+        range_label = f"{target_dates[0]}..{target_dates[-1]}"
+
+        def fetch_day_sb(d_str: str) -> tuple[str, dict[str, Any]]:
+            ymd = d_str.replace("-", "")
+            return d_str, fetch_json(f"{ESPN_BASE}/site/v2/sports/soccer/{league_code}/scoreboard?dates={ymd}")
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
+            for d_str, sb_json in ex.map(fetch_day_sb, target_dates):
+                ingest_scoreboard_events(sb_json.get("events") or [], d_str)
+
+    if extra_missing_teams:
+        missing_rows = list(extra_missing_teams.values())
+        for i in range(0, len(missing_rows), 200):
+            inserted = sb._request("POST", "teams", missing_rows[i : i + 200]) or []
+            for r in inserted:
+                team_id_map[str(r["external_id"])] = r["id"]
+
+    # 5. Sync Team Rosters into `players` (smart subset for large knockout cups >40 clubs)
     existing_players = sb.select_all(
         "players",
         f"league_id=eq.{league_id}&external_source=eq.{EXTERNAL_SOURCE}&select=id,external_id,full_name,team_id,age,headshot_url",
@@ -909,9 +1348,20 @@ def sync_league(
         except Exception:
             return ext_tid, []
 
+    if len(valid_team_ids) > 40:
+        active_match_teams = {
+            tid
+            for g in games_by_ext.values()
+            for tid in (g["home_team_ext_id"], g["away_team_ext_id"])
+            if tid in valid_team_ids
+        }
+        roster_targets = sorted(active_match_teams)[:40]
+    else:
+        roster_targets = sorted(valid_team_ids)
+
     discovered_players: dict[str, dict[str, Any]] = {}
     with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
-        for ext_tid, athletes in ex.map(fetch_team_roster, sorted(valid_team_ids)):
+        for ext_tid, athletes in ex.map(fetch_team_roster, roster_targets):
             for ath in athletes:
                 pid = str(ath.get("id") or "")
                 if not pid:
@@ -934,130 +1384,6 @@ def sync_league(
                     "headshot_url": (ath.get("headshot") or {}).get("href"),
                     "status": "active",
                     "is_active": True,
-                }
-
-    # 5. Determine calendar matchdays to fetch (auto-backfill first time a league/season has 0 final matches)
-    now_pet = dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=5)
-    today_date = now_pet.date()
-    effective_backfill = backfill_season
-    if not effective_backfill:
-        has_final = sb._request(
-            "GET",
-            f"games?league_id=eq.{league_id}&season_id=eq.{season_id}&status=eq.final&select=id&limit=1",
-            None,
-            {"Prefer": "count=none"},
-        )
-        if not has_final:
-            effective_backfill = True
-            print(f"[INFO] {meta['short_name']}: no final matches yet in DB; running full-season auto-backfill.")
-
-    is_calendar_year = league_code.startswith("conmebol.") or league_code in (
-        "arg.1",
-        "bra.1",
-        "col.1",
-        "chi.1",
-        "uru.1",
-        "par.1",
-        "per.1",
-        "ecu.1",
-        "bol.1",
-        "ven.1",
-        "usa.1",
-    )
-    min_date = (
-        dt.date(season_year, 1 if is_calendar_year else 7, 1)
-        if effective_backfill
-        else (today_date - dt.timedelta(days=days_back))
-    )
-    max_date = today_date + dt.timedelta(days=days_ahead)
-
-    cal_raw = (default_sb.get("leagues") or [{}])[0].get("calendar") or []
-    target_dates: list[str] = []
-    seen_cal: set[str] = set()
-    for c in cal_raw:
-        if not isinstance(c, str):
-            continue
-        d_str = c[:10]
-        if len(d_str) != 10 or d_str in seen_cal:
-            continue
-        try:
-            d_obj = dt.date.fromisoformat(d_str)
-        except ValueError:
-            continue
-        if min_date <= d_obj <= max_date:
-            seen_cal.add(d_str)
-            target_dates.append(d_str)
-
-    if not target_dates:
-        is_cup_midweek = league_code in (
-            "uefa.champions",
-            "conmebol.libertadores",
-            "conmebol.sudamericana",
-        )
-        start_d = (
-            dt.date(season_year, 2 if league_code.startswith("conmebol.") else 9, 1)
-            if effective_backfill
-            else min_date
-        )
-        cur = start_d
-        while cur <= max_date:
-            if not effective_backfill or not is_cup_midweek or cur.weekday() in (1, 2, 3):
-                target_dates.append(cur.isoformat())
-            cur += dt.timedelta(days=1)
-        if not target_dates:
-            target_dates = [today_date.isoformat()]
-
-    def fetch_day_sb(d_str: str) -> tuple[str, dict[str, Any]]:
-        ymd = d_str.replace("-", "")
-        return d_str, fetch_json(f"{ESPN_BASE}/site/v2/sports/soccer/{league_code}/scoreboard?dates={ymd}")
-
-    games_by_ext: dict[str, dict[str, Any]] = {}
-    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
-        for d_str, sb_json in ex.map(fetch_day_sb, target_dates):
-            for ev in sb_json.get("events") or []:
-                ev_id = str(ev.get("id") or "")
-                if not ev_id:
-                    continue
-                comp = (ev.get("competitions") or [None])[0]
-                if not comp:
-                    continue
-                competitors = comp.get("competitors") or []
-                home = next((c for c in competitors if c.get("homeAway") == "home"), None)
-                away = next((c for c in competitors if c.get("homeAway") == "away"), None)
-                if not home or not away:
-                    continue
-                ht_ext = str((home.get("team") or {}).get("id") or "")
-                at_ext = str((away.get("team") or {}).get("id") or "")
-                if ht_ext not in valid_team_ids or at_ext not in valid_team_ids:
-                    continue
-                st_obj = comp.get("status") or ev.get("status") or {}
-                status, status_detail = map_match_status(st_obj)
-                tipoff_at = ev.get("date") or f"{d_str}T00:00:00Z"
-                # Derive local Peru (UTC-5) match date
-                try:
-                    dt_utc = dt.datetime.fromisoformat(tipoff_at.replace("Z", "+00:00"))
-                    local_date = (dt_utc - dt.timedelta(hours=5)).date().isoformat()
-                except Exception:
-                    local_date = d_str
-
-                games_by_ext[ev_id] = {
-                    "external_source": EXTERNAL_SOURCE,
-                    "external_id": ev_id,
-                    "game_date": local_date,
-                    "tipoff_at": tipoff_at,
-                    "status": status,
-                    "status_detail": status_detail,
-                    "period": safe_int(st_obj.get("period"), 0),
-                    "clock": st_obj.get("displayClock"),
-                    "home_team_ext_id": ht_ext,
-                    "away_team_ext_id": at_ext,
-                    "home_score": safe_int(home.get("score"), 0),
-                    "away_score": safe_int(away.get("score"), 0),
-                    "home_linescores": None,
-                    "away_linescores": None,
-                    "venue": (comp.get("venue") or {}).get("fullName"),
-                    "odds": extract_soccer_odds(comp.get("odds")),
-                    "sport_stats": None,
                 }
 
     # 6. Fetch match summaries for final/live matches
@@ -1204,7 +1530,7 @@ def sync_league(
                 }
             )
 
-    wiki_photo_map = resolve_football_headshots_from_wiki(league_code, wiki_targets)
+    wiki_photo_map = resolve_football_headshots_from_wiki(league_code, wiki_targets[:120])
 
     new_players: list[dict[str, Any]] = []
     for p in discovered_players.values():
@@ -1351,7 +1677,7 @@ def sync_league(
 
     # 10. Log sync_runs
     msg = (
-        f"Synced {len(games_by_ext)} matches ({target_dates[0]}..{target_dates[-1]}), "
+        f"Synced {len(games_by_ext)} matches ({range_label}), "
         f"{len(stat_payloads)} player stats"
     )
     sb._request(
@@ -1375,6 +1701,7 @@ def sync_league(
 def main() -> int:
     parser = argparse.ArgumentParser(description="Sync football league stats from ESPN to Supabase")
     parser.add_argument("--league", default="eng.1", choices=list(LEAGUE_CATALOG.keys()))
+    parser.add_argument("--leagues", default="", help="Comma-separated list of ESPN league codes to sync")
     parser.add_argument("--all-leagues", action="store_true", help="Sync all configured football leagues")
     parser.add_argument("--days-back", type=int, default=6)
     parser.add_argument("--days-ahead", type=int, default=12)
@@ -1387,17 +1714,34 @@ def main() -> int:
         print("Error: SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY env vars are required.", file=sys.stderr)
         return 1
 
-    targets = list(LEAGUE_CATALOG.keys()) if args.all_leagues else [args.league]
+    if args.all_leagues:
+        targets = list(LEAGUE_CATALOG.keys())
+    elif args.leagues.strip():
+        targets = [c.strip() for c in args.leagues.split(",") if c.strip()]
+        invalid = [c for c in targets if c not in LEAGUE_CATALOG]
+        if invalid:
+            print(f"Error: Unknown league code(s): {', '.join(invalid)}", file=sys.stderr)
+            return 1
+    else:
+        targets = [args.league]
+
+    failures = 0
     for code in targets:
-        sync_league(
-            league_code=code,
-            days_back=args.days_back,
-            days_ahead=args.days_ahead,
-            backfill_season=args.backfill_season,
-            sb_url=sb_url,
-            sb_key=sb_key,
-        )
-    return 0
+        try:
+            sync_league(
+                league_code=code,
+                days_back=args.days_back,
+                days_ahead=args.days_ahead,
+                backfill_season=args.backfill_season,
+                sb_url=sb_url,
+                sb_key=sb_key,
+            )
+        except Exception as err:
+            failures += 1
+            print(f"[WARN] Failed syncing {code}: {err}", file=sys.stderr)
+            if len(targets) == 1:
+                return 1
+    return 1 if failures == len(targets) and len(targets) > 0 else 0
 
 
 if __name__ == "__main__":

@@ -11,7 +11,7 @@ const CORS_HEADERS = {
 
 const LEAGUE_CATALOG: Record<
   string,
-  { slug: string; name: string; short_name: string; country: string; logo_url: string }
+  { slug: string; name: string; short_name: string; country: string; logo_url: string | null }
 > = {
   "eng.1": {
     slug: "premier-league",
@@ -48,6 +48,7 @@ const LEAGUE_CATALOG: Record<
     country: "Francia",
     logo_url: "https://a.espncdn.com/i/leaguelogos/soccer/500/9.png",
   },
+  // Copas Europeas de Clubes y Selecciones (UEFA)
   "uefa.champions": {
     slug: "champions-league",
     name: "UEFA Champions League",
@@ -55,6 +56,206 @@ const LEAGUE_CATALOG: Record<
     country: "Europa",
     logo_url: "https://a.espncdn.com/i/leaguelogos/soccer/500/2.png",
   },
+  "uefa.europa": {
+    slug: "europa-league",
+    name: "UEFA Europa League",
+    short_name: "Europa League",
+    country: "Europa",
+    logo_url: "https://a.espncdn.com/i/leaguelogos/soccer/500/2310.png",
+  },
+  "uefa.europa.conf": {
+    slug: "conference-league",
+    name: "UEFA Conference League",
+    short_name: "Conference League",
+    country: "Europa",
+    logo_url: "https://a.espncdn.com/i/leaguelogos/soccer/500/20296.png",
+  },
+  "uefa.super_cup": {
+    slug: "uefa-super-cup",
+    name: "UEFA Super Cup",
+    short_name: "Supercopa UEFA",
+    country: "Europa",
+    logo_url: "https://a.espncdn.com/i/leaguelogos/soccer/500/1272.png",
+  },
+  "uefa.nations": {
+    slug: "uefa-nations-league",
+    name: "UEFA Nations League",
+    short_name: "Nations League",
+    country: "Europa",
+    logo_url: "https://a.espncdn.com/i/leaguelogos/soccer/500/2395.png",
+  },
+  "uefa.wchampions": {
+    slug: "womens-champions-league",
+    name: "UEFA Women's Champions League",
+    short_name: "UWCL",
+    country: "Europa",
+    logo_url: "https://a.espncdn.com/i/leaguelogos/soccer/500/2408.png",
+  },
+  "uefa.w.europa": {
+    slug: "womens-europa-cup",
+    name: "UEFA Women's Europa Cup",
+    short_name: "Women's Europa Cup",
+    country: "Europa",
+    logo_url: null,
+  },
+  // Copas Nacionales Europeas
+  "esp.copa_del_rey": {
+    slug: "copa-del-rey",
+    name: "Copa del Rey",
+    short_name: "Copa del Rey",
+    country: "España",
+    logo_url: "https://a.espncdn.com/i/leaguelogos/soccer/500/80.png",
+  },
+  "ita.coppa_italia": {
+    slug: "coppa-italia",
+    name: "Coppa Italia",
+    short_name: "Coppa Italia",
+    country: "Italia",
+    logo_url: "https://a.espncdn.com/i/leaguelogos/soccer/500/2192.png",
+  },
+  "eng.fa": {
+    slug: "fa-cup",
+    name: "English FA Cup",
+    short_name: "FA Cup",
+    country: "Inglaterra",
+    logo_url: "https://a.espncdn.com/i/leaguelogos/soccer/500/40.png",
+  },
+  "eng.league_cup": {
+    slug: "carabao-cup",
+    name: "English Carabao Cup",
+    short_name: "Carabao Cup",
+    country: "Inglaterra",
+    logo_url: "https://a.espncdn.com/i/leaguelogos/soccer/500/41.png",
+  },
+  "ger.dfb_pokal": {
+    slug: "dfb-pokal",
+    name: "DFB-Pokal",
+    short_name: "DFB-Pokal",
+    country: "Alemania",
+    logo_url: "https://a.espncdn.com/i/leaguelogos/soccer/500/2061.png",
+  },
+  "fra.coupe_de_france": {
+    slug: "coupe-de-france",
+    name: "Coupe de France",
+    short_name: "Coupe de France",
+    country: "Francia",
+    logo_url: "https://a.espncdn.com/i/leaguelogos/soccer/500/182.png",
+  },
+  "por.taca.portugal": {
+    slug: "taca-de-portugal",
+    name: "Taça de Portugal",
+    short_name: "Taça de Portugal",
+    country: "Portugal",
+    logo_url: null,
+  },
+  "ned.cup": {
+    slug: "knvb-beker",
+    name: "KNVB Beker",
+    short_name: "KNVB Beker",
+    country: "Países Bajos",
+    logo_url: "https://a.espncdn.com/i/leaguelogos/soccer/500/2196.png",
+  },
+  "sco.tennents": {
+    slug: "scottish-cup",
+    name: "Scottish Cup",
+    short_name: "Scottish Cup",
+    country: "Escocia",
+    logo_url: null,
+  },
+  "sco.cis": {
+    slug: "scottish-league-cup",
+    name: "Scottish League Cup",
+    short_name: "Scottish League Cup",
+    country: "Escocia",
+    logo_url: null,
+  },
+  "eng.trophy": {
+    slug: "efl-trophy",
+    name: "English EFL Trophy",
+    short_name: "EFL Trophy",
+    country: "Inglaterra",
+    logo_url: "https://a.espncdn.com/i/leaguelogos/soccer/500/42.png",
+  },
+  "sco.challenge": {
+    slug: "scottish-challenge-cup",
+    name: "Scottish Challenge Cup",
+    short_name: "Challenge Cup",
+    country: "Escocia",
+    logo_url: null,
+  },
+  // Supercopas Nacionales Europeas
+  "esp.super_cup": {
+    slug: "supercopa-espana",
+    name: "Supercopa de España",
+    short_name: "Supercopa España",
+    country: "España",
+    logo_url: "https://a.espncdn.com/i/leaguelogos/soccer/500/431.png",
+  },
+  "ita.super_cup": {
+    slug: "supercoppa-italiana",
+    name: "Supercoppa Italiana",
+    short_name: "Supercoppa Italia",
+    country: "Italia",
+    logo_url: null,
+  },
+  "eng.charity": {
+    slug: "community-shield",
+    name: "FA Community Shield",
+    short_name: "Community Shield",
+    country: "Inglaterra",
+    logo_url: null,
+  },
+  "ger.super_cup": {
+    slug: "dfl-supercup",
+    name: "DFL-Supercup",
+    short_name: "Supercopa Alemania",
+    country: "Alemania",
+    logo_url: null,
+  },
+  "fra.super_cup": {
+    slug: "trophee-des-champions",
+    name: "Trophée des Champions",
+    short_name: "Supercopa Francia",
+    country: "Francia",
+    logo_url: null,
+  },
+  "ned.supercup": {
+    slug: "johan-cruyff-shield",
+    name: "Johan Cruyff Shield",
+    short_name: "Supercopa P. Bajos",
+    country: "Países Bajos",
+    logo_url: null,
+  },
+  // Copas Nacionales Femeninas Europeas
+  "esp.copa_de_la_reina": {
+    slug: "copa-de-la-reina",
+    name: "Copa de la Reina",
+    short_name: "Copa de la Reina",
+    country: "España",
+    logo_url: null,
+  },
+  "eng.w.fa": {
+    slug: "womens-fa-cup",
+    name: "Women's FA Cup",
+    short_name: "Women's FA Cup",
+    country: "Inglaterra",
+    logo_url: null,
+  },
+  "eng.w.league_cup": {
+    slug: "wsl-league-cup",
+    name: "WSL League Cup",
+    short_name: "WSL League Cup",
+    country: "Inglaterra",
+    logo_url: null,
+  },
+  "ned.w.knvb_cup": {
+    slug: "knvb-beker-vrouwen",
+    name: "KNVB Beker Vrouwen",
+    short_name: "KNVB Beker Fem.",
+    country: "Países Bajos",
+    logo_url: null,
+  },
+  // Copas y Ligas de América
   "conmebol.libertadores": {
     slug: "libertadores",
     name: "CONMEBOL Libertadores",
@@ -324,10 +525,21 @@ const FPL_TO_ESPN_ABBR: Record<string, string> = {
   MUN: "MAN",
 };
 
+const FPL_ELIGIBLE_LEAGUES = new Set([
+  "eng.1",
+  "eng.fa",
+  "eng.league_cup",
+  "eng.charity",
+  "uefa.champions",
+  "uefa.europa",
+  "uefa.europa.conf",
+  "uefa.super_cup",
+]);
+
 async function buildFplPhotoResolver(
   leagueCode: string,
 ): Promise<(fullName: string, teamAbbr?: string | null) => string | null> {
-  if (leagueCode !== "eng.1" && leagueCode !== "uefa.champions") return () => null;
+  if (!FPL_ELIGIBLE_LEAGUES.has(leagueCode)) return () => null;
   try {
     const fpl = await fetchJson("https://fantasy.premierleague.com/api/bootstrap-static/");
     const teamAbbrById: Record<number, string> = {};
@@ -398,10 +610,29 @@ const BORN_YEAR_DESC_RE = /(?:born|n\.|nacido en|nascido em|nasc\.|geboren)\s+(\
 
 const LEAGUE_SECONDARY_WIKIS: Record<string, string[]> = {
   "esp.1": ["es"],
+  "esp.copa_del_rey": ["es"],
+  "esp.super_cup": ["es"],
+  "esp.copa_de_la_reina": ["es"],
   "ita.1": ["it"],
+  "ita.coppa_italia": ["it"],
+  "ita.super_cup": ["it"],
   "ger.1": ["de"],
+  "ger.dfb_pokal": ["de"],
+  "ger.super_cup": ["de"],
   "fra.1": ["fr"],
+  "fra.coupe_de_france": ["fr"],
+  "fra.super_cup": ["fr"],
+  "por.taca.portugal": ["pt"],
+  "ned.cup": ["nl"],
+  "ned.supercup": ["nl"],
+  "ned.w.knvb_cup": ["nl"],
   "uefa.champions": ["es", "it", "de", "fr"],
+  "uefa.europa": ["es", "it", "de", "fr"],
+  "uefa.europa.conf": ["es", "it", "de", "fr"],
+  "uefa.super_cup": ["es", "it", "de", "fr"],
+  "uefa.nations": ["es", "it", "de", "fr"],
+  "uefa.wchampions": ["es", "it", "de", "fr"],
+  "uefa.w.europa": ["es", "it", "de", "fr"],
   "conmebol.libertadores": ["es", "pt"],
   "conmebol.sudamericana": ["es", "pt"],
   "arg.1": ["es"],
@@ -584,15 +815,27 @@ async function resolveFootballHeadshotsFromWiki(
   return resolved;
 }
 
-async function fetchJson(url: string): Promise<any> {
-  const resp = await fetch(url, {
-    headers: {
-      "User-Agent": "CourtVisionStats/1.0 (+https://github.com)",
-      Accept: "application/json",
-    },
-  });
-  if (!resp.ok) throw new Error(`ESPN HTTP ${resp.status} for ${url}`);
-  return await resp.json();
+async function fetchJson(url: string, retries = 3): Promise<any> {
+  let lastErr: unknown = null;
+  for (let attempt = 0; attempt < retries; attempt++) {
+    try {
+      const resp = await fetch(url, {
+        headers: {
+          "User-Agent": "CourtVisionStats/1.0 (+https://github.com)",
+          Accept: "application/json",
+        },
+      });
+      if (resp.ok) return await resp.json();
+      lastErr = new Error(`ESPN HTTP ${resp.status} for ${url}`);
+      if (resp.status !== 403 && resp.status !== 429 && resp.status < 500) break;
+    } catch (err) {
+      lastErr = err;
+    }
+    if (attempt < retries - 1) {
+      await new Promise((r) => setTimeout(r, 700 * (attempt + 1)));
+    }
+  }
+  throw lastErr instanceof Error ? lastErr : new Error(String(lastErr));
 }
 
 class SupabaseRest {
@@ -783,8 +1026,8 @@ Deno.serve(async (req: Request) => {
     }
 
     const [teamsJson, standingsJson, defaultSb] = await Promise.all([
-      fetchJson(`${ESPN_BASE}/site/v2/sports/soccer/${leagueCode}/teams`),
-      fetchJson(`${ESPN_BASE}/v2/sports/soccer/${leagueCode}/standings`),
+      fetchJson(`${ESPN_BASE}/site/v2/sports/soccer/${leagueCode}/teams`).catch(() => ({})),
+      fetchJson(`${ESPN_BASE}/v2/sports/soccer/${leagueCode}/standings`).catch(() => ({})),
       fetchJson(`${ESPN_BASE}/site/v2/sports/soccer/${leagueCode}/scoreboard`),
     ]);
 
@@ -869,11 +1112,15 @@ Deno.serve(async (req: Request) => {
       else newTeams.push(payload);
     }
 
-    await Promise.all(
-      teamUpdates.map((u) => sb.request("PATCH", `teams?id=eq.${u.id}`, u.payload, { Prefer: "return=minimal" })),
-    );
-    if (newTeams.length > 0) {
-      const inserted = await sb.request("POST", "teams", newTeams);
+    for (let i = 0; i < teamUpdates.length; i += 20) {
+      await Promise.all(
+        teamUpdates
+          .slice(i, i + 20)
+          .map((u) => sb.request("PATCH", `teams?id=eq.${u.id}`, u.payload, { Prefer: "return=minimal" })),
+      );
+    }
+    for (let i = 0; i < newTeams.length; i += 200) {
+      const inserted = await sb.request("POST", "teams", newTeams.slice(i, i + 200));
       for (const r of inserted ?? []) teamIdMap[String(r.external_id)] = r.id;
     }
 
@@ -929,6 +1176,161 @@ Deno.serve(async (req: Request) => {
       await sb.upsertOnConflict("team_standings", standingPayloads, "season_id,team_id");
     }
 
+    // Calendar matchdays & matches within range
+    const nowPetMs = Date.now() - 5 * 3600 * 1000;
+    const todayStr = new Date(nowPetMs).toISOString().slice(0, 10);
+    const isCalendarYear =
+      leagueCode.startsWith("conmebol.") ||
+      ["arg.1", "bra.1", "col.1", "chi.1", "uru.1", "par.1", "per.1", "ecu.1", "bol.1", "ven.1", "usa.1"].includes(
+        leagueCode,
+      );
+    const seasonStartRaw = typeof sbSeason?.startDate === "string" ? sbSeason.startDate.slice(0, 10) : null;
+    const seasonStartStr = seasonStartRaw && /^\d{4}-\d{2}-\d{2}$/.test(seasonStartRaw) ? seasonStartRaw : null;
+
+    const minStr =
+      customMinDate ??
+      (backfillSeason
+        ? seasonStartStr ?? `${seasonYear}-${isCalendarYear ? "01" : "07"}-01`
+        : new Date(nowPetMs - daysBack * 86400000).toISOString().slice(0, 10));
+    const maxStr = customMaxDate ?? new Date(nowPetMs + daysAhead * 86400000).toISOString().slice(0, 10);
+
+    const calRaw: any[] = defaultSb?.leagues?.[0]?.calendar ?? [];
+    const hasFlatDayCalendar = calRaw.some((c) => typeof c === "string");
+    const targetDates: string[] = [];
+    const seenDates = new Set<string>();
+    if (hasFlatDayCalendar) {
+      for (const c of calRaw) {
+        if (typeof c !== "string") continue;
+        const dStr = c.slice(0, 10);
+        if (dStr.length !== 10 || seenDates.has(dStr)) continue;
+        if (dStr >= minStr && dStr <= maxStr) {
+          seenDates.add(dStr);
+          targetDates.push(dStr);
+        }
+      }
+    }
+
+    const gamesByExt: Record<string, any> = {};
+    const extraMissingTeams: Record<string, any> = {};
+
+    const ingestEvents = (events: any[], fallbackDate: string, filterMin?: string, filterMax?: string) => {
+      for (const ev of events ?? []) {
+        const evId = String(ev?.id ?? "");
+        if (!evId) continue;
+        const comp = ev?.competitions?.[0];
+        if (!comp) continue;
+        const competitors: any[] = comp.competitors ?? [];
+        const home = competitors.find((c) => c.homeAway === "home");
+        const away = competitors.find((c) => c.homeAway === "away");
+        if (!home || !away) continue;
+        const htObj = home?.team ?? {};
+        const atObj = away?.team ?? {};
+        const htExt = String(htObj.id ?? "");
+        const atExt = String(atObj.id ?? "");
+        if (!htExt || !atExt) continue;
+
+        const stObj = comp.status || ev.status || {};
+        const [status, statusDetail] = mapMatchStatus(stObj);
+        const tipoffAt = ev.date || `${fallbackDate}T00:00:00Z`;
+        let localDate = fallbackDate;
+        try {
+          localDate = new Date(new Date(tipoffAt).getTime() - 5 * 3600 * 1000).toISOString().slice(0, 10);
+        } catch {
+          localDate = fallbackDate;
+        }
+        if (filterMin && localDate < filterMin) continue;
+        if (filterMax && localDate > filterMax) continue;
+
+        for (const [tExt, tObj] of [
+          [htExt, htObj],
+          [atExt, atObj],
+        ] as const) {
+          if (!validTeamIds.has(tExt)) {
+            validTeamIds.add(tExt);
+            const abbr = tObj.abbreviation || tExt.slice(0, 3).toUpperCase();
+            teamAbbrByExtId[tExt] = abbr;
+            if (!teamIdMap[tExt] && !extraMissingTeams[tExt]) {
+              extraMissingTeams[tExt] = {
+                league_id: leagueId,
+                external_source: EXTERNAL_SOURCE,
+                external_id: tExt,
+                name: tObj.displayName || tObj.name || tExt,
+                short_name: tObj.shortDisplayName || tObj.name || tExt,
+                abbreviation: abbr,
+                city: tObj.location ?? null,
+                primary_color: normalizeColor(tObj.color),
+                alternate_color: normalizeColor(tObj.alternateColor),
+                logo_url: tObj.logo ?? null,
+                is_active: true,
+              };
+            }
+          }
+        }
+
+        gamesByExt[evId] = {
+          external_source: EXTERNAL_SOURCE,
+          external_id: evId,
+          game_date: localDate,
+          tipoff_at: tipoffAt,
+          status,
+          status_detail: statusDetail,
+          period: safeInt(stObj.period, 0),
+          clock: stObj.displayClock ?? null,
+          home_team_ext_id: htExt,
+          away_team_ext_id: atExt,
+          home_score: safeInt(home.score, 0),
+          away_score: safeInt(away.score, 0),
+          home_linescores: null,
+          away_linescores: null,
+          venue: comp?.venue?.fullName ?? null,
+          odds: extractSoccerOdds(comp.odds),
+          sport_stats: null,
+        };
+      }
+    };
+
+    let rangeLabel = `${minStr}..${maxStr}`;
+    if (!hasFlatDayCalendar) {
+      const ninetyDaysAhead = new Date(nowPetMs + 90 * 86400000).toISOString().slice(0, 10);
+      const cupMaxStr = customMaxDate ?? (maxStr > ninetyDaysAhead ? maxStr : ninetyDaysAhead);
+      rangeLabel = `${minStr}..${cupMaxStr}`;
+      const startYr = Number(minStr.slice(0, 4));
+      const endYr = Number(cupMaxStr.slice(0, 4));
+      for (let yr = startYr; yr <= endYr; yr++) {
+        try {
+          const sbYr = await fetchJson(
+            `${ESPN_BASE}/site/v2/sports/soccer/${leagueCode}/scoreboard?dates=${yr}&limit=500`,
+          );
+          ingestEvents(sbYr?.events ?? [], todayStr, minStr, cupMaxStr);
+        } catch {
+          // ignore transient year scoreboard error
+        }
+      }
+      ingestEvents(defaultSb?.events ?? [], todayStr, seasonStartStr ?? minStr, cupMaxStr);
+    } else {
+      if (targetDates.length === 0) targetDates.push(todayStr);
+      rangeLabel = `${targetDates[0]}..${targetDates[targetDates.length - 1]}`;
+      for (let i = 0; i < targetDates.length; i += 10) {
+        const batch = targetDates.slice(i, i + 10);
+        const sbList = await Promise.all(
+          batch.map(async (dStr) => {
+            const ymd = dStr.replace(/-/g, "");
+            const sbJson = await fetchJson(`${ESPN_BASE}/site/v2/sports/soccer/${leagueCode}/scoreboard?dates=${ymd}`);
+            return { dStr, sbJson };
+          }),
+        );
+        for (const { dStr, sbJson } of sbList) {
+          ingestEvents(sbJson?.events ?? [], dStr);
+        }
+      }
+    }
+
+    const missingTeamRows = Object.values(extraMissingTeams);
+    for (let i = 0; i < missingTeamRows.length; i += 200) {
+      const inserted = await sb.request("POST", "teams", missingTeamRows.slice(i, i + 200));
+      for (const r of inserted ?? []) teamIdMap[String(r.external_id)] = r.id;
+    }
+
     // Players lookup
     const existingPlayers = await sb.selectAll(
       "players",
@@ -947,9 +1349,19 @@ Deno.serve(async (req: Request) => {
 
     const discoveredPlayers: Record<string, any> = {};
 
-    // Fetch full squad rosters if league has no players yet or explicit sync_rosters requested
+    // Fetch squad rosters if league has no players yet or explicit sync_rosters requested
     if (existingPlayers.length === 0 || bodyParams.sync_rosters) {
-      const extIds = Array.from(validTeamIds);
+      let extIds: string[];
+      if (validTeamIds.size > 40) {
+        const activeMatchTeams = new Set<string>();
+        for (const g of Object.values(gamesByExt)) {
+          if (validTeamIds.has(g.home_team_ext_id)) activeMatchTeams.add(g.home_team_ext_id);
+          if (validTeamIds.has(g.away_team_ext_id)) activeMatchTeams.add(g.away_team_ext_id);
+        }
+        extIds = Array.from(activeMatchTeams).slice(0, 40);
+      } else {
+        extIds = Array.from(validTeamIds);
+      }
       for (let i = 0; i < extIds.length; i += 10) {
         const batch = extIds.slice(i, i + 10);
         await Promise.all(
@@ -982,115 +1394,6 @@ Deno.serve(async (req: Request) => {
             }
           }),
         );
-      }
-    }
-
-    // Calendar matchdays within range
-    const nowPetMs = Date.now() - 5 * 3600 * 1000;
-    const todayStr = new Date(nowPetMs).toISOString().slice(0, 10);
-    const isCalendarYear =
-      leagueCode.startsWith("conmebol.") ||
-      ["arg.1", "bra.1", "col.1", "chi.1", "uru.1", "par.1", "per.1", "ecu.1", "bol.1", "ven.1", "usa.1"].includes(
-        leagueCode,
-      );
-    const minStr =
-      customMinDate ??
-      (backfillSeason
-        ? `${seasonYear}-${isCalendarYear ? "01" : "07"}-01`
-        : new Date(nowPetMs - daysBack * 86400000).toISOString().slice(0, 10));
-    const maxStr = customMaxDate ?? new Date(nowPetMs + daysAhead * 86400000).toISOString().slice(0, 10);
-
-    const calRaw: any[] = defaultSb?.leagues?.[0]?.calendar ?? [];
-    const targetDates: string[] = [];
-    const seenDates = new Set<string>();
-    for (const c of calRaw) {
-      if (typeof c !== "string") continue;
-      const dStr = c.slice(0, 10);
-      if (dStr.length !== 10 || seenDates.has(dStr)) continue;
-      if (dStr >= minStr && dStr <= maxStr) {
-        seenDates.add(dStr);
-        targetDates.push(dStr);
-      }
-    }
-    if (targetDates.length === 0) {
-      // Structured calendar (e.g. UEFA Champions League / CONMEBOL Cups): scan Tue-Thu on cup backfill
-      const isCupMidweek =
-        leagueCode === "uefa.champions" ||
-        leagueCode === "conmebol.libertadores" ||
-        leagueCode === "conmebol.sudamericana";
-      const startDateStr = backfillSeason
-        ? leagueCode.startsWith("conmebol.")
-          ? `${seasonYear}-02-01`
-          : `${seasonYear}-09-01`
-        : minStr;
-      let cursor = new Date(`${startDateStr}T12:00:00Z`).getTime();
-      const endMs = new Date(`${maxStr}T12:00:00Z`).getTime();
-      while (cursor <= endMs) {
-        const dt = new Date(cursor);
-        const dow = dt.getUTCDay(); // 0=Sun..6=Sat
-        const dStr = dt.toISOString().slice(0, 10);
-        if (!backfillSeason || !isCupMidweek || dow === 2 || dow === 3 || dow === 4) {
-          targetDates.push(dStr);
-        }
-        cursor += 86400000;
-      }
-      if (targetDates.length === 0) targetDates.push(todayStr);
-    }
-
-    const gamesByExt: Record<string, any> = {};
-    for (let i = 0; i < targetDates.length; i += 10) {
-      const batch = targetDates.slice(i, i + 10);
-      const sbList = await Promise.all(
-        batch.map(async (dStr) => {
-          const ymd = dStr.replace(/-/g, "");
-          const sbJson = await fetchJson(`${ESPN_BASE}/site/v2/sports/soccer/${leagueCode}/scoreboard?dates=${ymd}`);
-          return { dStr, sbJson };
-        }),
-      );
-      for (const { dStr, sbJson } of sbList) {
-        for (const ev of sbJson?.events ?? []) {
-          const evId = String(ev?.id ?? "");
-          if (!evId) continue;
-          const comp = ev?.competitions?.[0];
-          if (!comp) continue;
-          const competitors: any[] = comp.competitors ?? [];
-          const home = competitors.find((c) => c.homeAway === "home");
-          const away = competitors.find((c) => c.homeAway === "away");
-          if (!home || !away) continue;
-          const htExt = String(home?.team?.id ?? "");
-          const atExt = String(away?.team?.id ?? "");
-          if (!validTeamIds.has(htExt) || !validTeamIds.has(atExt)) continue;
-
-          const stObj = comp.status || ev.status || {};
-          const [status, statusDetail] = mapMatchStatus(stObj);
-          const tipoffAt = ev.date || `${dStr}T00:00:00Z`;
-          let localDate = dStr;
-          try {
-            localDate = new Date(new Date(tipoffAt).getTime() - 5 * 3600 * 1000).toISOString().slice(0, 10);
-          } catch {
-            localDate = dStr;
-          }
-
-          gamesByExt[evId] = {
-            external_source: EXTERNAL_SOURCE,
-            external_id: evId,
-            game_date: localDate,
-            tipoff_at: tipoffAt,
-            status,
-            status_detail: statusDetail,
-            period: safeInt(stObj.period, 0),
-            clock: stObj.displayClock ?? null,
-            home_team_ext_id: htExt,
-            away_team_ext_id: atExt,
-            home_score: safeInt(home.score, 0),
-            away_score: safeInt(away.score, 0),
-            home_linescores: null,
-            away_linescores: null,
-            venue: comp?.venue?.fullName ?? null,
-            odds: extractSoccerOdds(comp.odds),
-            sport_stats: null,
-          };
-        }
       }
     }
 
@@ -1386,7 +1689,7 @@ Deno.serve(async (req: Request) => {
       await sb.upsertOnConflict("player_game_stats", statPayloads, "game_id,player_id", 300);
     }
 
-    const msg = `Synced ${Object.keys(gamesByExt).length} matches (${targetDates[0]}..${targetDates[targetDates.length - 1]}), ${statPayloads.length} player stats`;
+    const msg = `Synced ${Object.keys(gamesByExt).length} matches (${rangeLabel}), ${statPayloads.length} player stats`;
     await sb.request(
       "POST",
       "sync_runs",

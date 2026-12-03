@@ -116,8 +116,16 @@ export function getExpectedSeasonGames(
   maxPlayed: number,
 ): number {
   if (sport !== 'football') return Math.max(82, maxPlayed);
-  if (leagueSlug === 'champions-league') return Math.max(8, maxPlayed);
-  if (leagueSlug === 'libertadores' || leagueSlug === 'sudamericana') return Math.max(6, maxPlayed);
+  if (leagueSlug === 'champions-league' || leagueSlug === 'europa-league') return Math.max(8, maxPlayed);
+  if (
+    leagueSlug === 'conference-league' ||
+    leagueSlug === 'womens-champions-league' ||
+    leagueSlug === 'uefa-nations-league' ||
+    leagueSlug === 'libertadores' ||
+    leagueSlug === 'sudamericana'
+  ) {
+    return Math.max(6, maxPlayed);
+  }
   if (leagueSlug === 'bundesliga' || leagueSlug === 'ligue-1' || leagueSlug === 'mls') {
     return Math.max(34, maxPlayed);
   }

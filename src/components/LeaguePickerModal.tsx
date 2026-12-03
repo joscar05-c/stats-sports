@@ -3,12 +3,43 @@ import { Check, ChevronRight, Globe2, Search, Star, Trophy, X } from 'lucide-rea
 import type { League } from '../types/database';
 import { ModalDialog } from './ModalDialog';
 
-export type LeagueCategoryKey = 'cups' | 'southamerica' | 'northamerica' | 'europe' | 'other';
+export type LeagueCategoryKey = 'cups' | 'national_cups' | 'southamerica' | 'northamerica' | 'europe' | 'other';
 
-const CUP_LEAGUE_SLUGS = new Set([
+const INTERNATIONAL_CUP_SLUGS = new Set([
   'champions-league',
+  'europa-league',
+  'conference-league',
+  'uefa-super-cup',
+  'uefa-nations-league',
+  'womens-champions-league',
+  'womens-europa-cup',
   'libertadores',
   'sudamericana',
+]);
+
+const NATIONAL_CUP_SLUGS = new Set([
+  'copa-del-rey',
+  'coppa-italia',
+  'fa-cup',
+  'carabao-cup',
+  'dfb-pokal',
+  'coupe-de-france',
+  'taca-de-portugal',
+  'knvb-beker',
+  'scottish-cup',
+  'scottish-league-cup',
+  'efl-trophy',
+  'scottish-challenge-cup',
+  'supercopa-espana',
+  'supercoppa-italiana',
+  'community-shield',
+  'dfl-supercup',
+  'trophee-des-champions',
+  'johan-cruyff-shield',
+  'copa-de-la-reina',
+  'womens-fa-cup',
+  'wsl-league-cup',
+  'knvb-beker-vrouwen',
 ]);
 
 const EURO_LEAGUE_SLUGS = new Set([
@@ -38,9 +69,14 @@ const SOUTH_AMERICA_SLUGS = new Set([
 ]);
 
 export function classifyLeagueCategory(league: League): LeagueCategoryKey {
-  if (CUP_LEAGUE_SLUGS.has(league.slug) || league.external_id?.startsWith('conmebol.') || league.external_id?.startsWith('uefa.')) {
+  if (
+    INTERNATIONAL_CUP_SLUGS.has(league.slug) ||
+    league.external_id?.startsWith('conmebol.') ||
+    league.external_id?.startsWith('uefa.')
+  ) {
     return 'cups';
   }
+  if (NATIONAL_CUP_SLUGS.has(league.slug)) return 'national_cups';
   if (EURO_LEAGUE_SLUGS.has(league.slug)) return 'europe';
   if (NORTH_AMERICA_SLUGS.has(league.slug)) return 'northamerica';
   if (SOUTH_AMERICA_SLUGS.has(league.slug)) return 'southamerica';
@@ -102,6 +138,7 @@ export function LeaguePickerModal({
   const counts = useMemo(() => {
     let fav = 0;
     let cups = 0;
+    let nationalCups = 0;
     let sa = 0;
     let na = 0;
     let eu = 0;
@@ -110,12 +147,13 @@ export function LeaguePickerModal({
       if (favoriteSet.has(lg.id)) fav++;
       const cat = classifyLeagueCategory(lg);
       if (cat === 'cups') cups++;
+      else if (cat === 'national_cups') nationalCups++;
       else if (cat === 'southamerica') sa++;
       else if (cat === 'northamerica') na++;
       else if (cat === 'europe') eu++;
       else other++;
     }
-    return { all: leagues.length, fav, cups, sa, na, eu, other };
+    return { all: leagues.length, fav, cups, nationalCups, sa, na, eu, other };
   }, [leagues, favoriteSet]);
 
   const normalizedQuery = useMemo(() => normalizeSearchText(query), [query]);
@@ -127,8 +165,18 @@ export function LeaguePickerModal({
         return false;
       }
       if (!normalizedQuery) return true;
+      const extraHints = [
+        lg.slug === 'mls' ? 'usa eeuu' : '',
+        lg.country === 'Países Bajos' ? 'holanda netherlands dutch' : '',
+        lg.slug.includes('supercop') || lg.slug === 'community-shield' || lg.slug === 'trophee-des-champions' || lg.slug === 'johan-cruyff-shield' || lg.slug === 'uefa-super-cup'
+          ? 'supercopa supercup'
+          : '',
+        lg.slug.includes('womens') || lg.slug.includes('reina') || lg.slug.includes('wsl') || lg.slug.includes('vrouwen')
+          ? 'femenina femenino women'
+          : '',
+      ].join(' ');
       const hay = normalizeSearchText(
-        `${lg.short_name} ${lg.name} ${lg.country ?? ''} ${lg.slug} ${lg.external_id ?? ''} ${lg.slug === 'mls' ? 'usa eeuu' : ''}`,
+        `${lg.short_name} ${lg.name} ${lg.country ?? ''} ${lg.slug} ${lg.external_id ?? ''} ${extraHints}`,
       );
       return hay.includes(normalizedQuery);
     });
@@ -151,6 +199,7 @@ export function LeaguePickerModal({
 
     const buckets: Record<LeagueCategoryKey, League[]> = {
       cups: [],
+      national_cups: [],
       southamerica: [],
       northamerica: [],
       europe: [],
@@ -161,16 +210,19 @@ export function LeaguePickerModal({
     }
 
     if (buckets.cups.length > 0) {
-      out.push({ key: 'cups', label: 'Copas Regionales e Internacionales', items: buckets.cups });
+      out.push({ key: 'cups', label: 'Copas Internacionales (UEFA & CONMEBOL)', items: buckets.cups });
+    }
+    if (buckets.national_cups.length > 0) {
+      out.push({ key: 'national_cups', label: 'Copas Nacionales y Supercopas de Europa', items: buckets.national_cups });
+    }
+    if (buckets.europe.length > 0) {
+      out.push({ key: 'europe', label: 'Europa — Ligas por País', items: buckets.europe });
     }
     if (buckets.southamerica.length > 0) {
       out.push({ key: 'southamerica', label: 'América del Sur — Ligas por País', items: buckets.southamerica });
     }
     if (buckets.northamerica.length > 0) {
       out.push({ key: 'northamerica', label: 'Norteamérica — Ligas por País', items: buckets.northamerica });
-    }
-    if (buckets.europe.length > 0) {
-      out.push({ key: 'europe', label: 'Europa — Ligas por País', items: buckets.europe });
     }
     if (buckets.other.length > 0) {
       out.push({ key: 'other', label: 'Otras Competiciones', items: buckets.other });
@@ -183,10 +235,11 @@ export function LeaguePickerModal({
       { key: 'all', label: `Todas (${counts.all})` },
     ];
     if (counts.fav > 0) list.push({ key: 'favorites', label: `Favoritas (${counts.fav})` });
-    if (counts.cups > 0) list.push({ key: 'cups', label: `Copas (${counts.cups})` });
+    if (counts.cups > 0) list.push({ key: 'cups', label: `UEFA / Int. (${counts.cups})` });
+    if (counts.nationalCups > 0) list.push({ key: 'national_cups', label: `Copas Nac. (${counts.nationalCups})` });
+    if (counts.eu > 0) list.push({ key: 'europe', label: `Europa (${counts.eu})` });
     if (counts.sa > 0) list.push({ key: 'southamerica', label: `Sudamérica (${counts.sa})` });
     if (counts.na > 0) list.push({ key: 'northamerica', label: `Norteamérica (${counts.na})` });
-    if (counts.eu > 0) list.push({ key: 'europe', label: `Europa (${counts.eu})` });
     if (counts.other > 0) list.push({ key: 'other', label: `Otras (${counts.other})` });
     return list;
   }, [counts]);
@@ -240,7 +293,7 @@ export function LeaguePickerModal({
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Buscar por país, liga o copa (ej. México, MLS, Perú, Libertadores)..."
+                placeholder="Buscar por país, liga o copa (ej. Copa del Rey, Coppa Italia, FA Cup, Europa League)..."
                 aria-label="Buscar liga o país"
                 className="w-full pl-9 pr-9 py-2 rounded-lg bg-[#12151c] border border-white/[0.12] text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-white/[0.28]"
               />
